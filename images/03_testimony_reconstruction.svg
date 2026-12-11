@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="按保安证词还原的案发现场：嫌疑人用2米绳子斜向上拉保险箱，绳端分别离地0.3米与1.5米">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7f3ea"/><stop offset="1" stop-color="#e9e2d4"/>
+    </linearGradient>
+    <linearGradient id="box3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#94a0ac"/><stop offset="1" stop-color="#5f6a76"/>
+    </linearGradient>
+    <marker id="dimArrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6f7e"/>
+    </marker>
+    <marker id="ropeArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a6402f"/>
+    </marker>
+    <style>
+      .zh { font-family: "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; }
+      .ropeflow { stroke-dasharray: 8 16; animation: rf .9s linear infinite; }
+      @keyframes rf { to { stroke-dashoffset: -24; } }
+      .pull { animation: pull 2.6s ease-in-out infinite; transform-origin: 470px 300px; }
+      @keyframes pull { 0%,100% { transform: translateX(0) } 50% { transform: translateX(7px) } }
+      .tag { animation: tag 2.4s ease-in-out infinite; }
+      @keyframes tag { 0%,100% { opacity:1 } 50% { opacity:.72 } }
+    </style>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg3)"/>
+  <rect x="20" y="20" width="760" height="460" rx="10" fill="#fffdf8" opacity=".55" stroke="#c4b9a5" stroke-width="1.5"/>
+
+  <!-- 地面 -->
+  <path d="M40 420 H760" stroke="#6b6152" stroke-width="3"/>
+  <g stroke="#c9bfae" stroke-width="1" opacity=".7">
+    <path d="M100 430 H700"/><path d="M160 440 H640"/>
+  </g>
+  <text x="46" y="414" class="zh" font-size="12" fill="#8f8676">地面</text>
+
+  <!-- 保险箱 -->
+  <g>
+    <rect x="60" y="296" width="170" height="124" rx="6" fill="url(#box3)" stroke="#4d5663" stroke-width="2.5"/>
+    <rect x="70" y="306" width="150" height="104" rx="4" fill="none" stroke="#c9d0d8" stroke-width="1.5"/>
+    <text x="145" y="352" text-anchor="middle" class="zh" font-size="15" fill="#eef2f5" font-weight="700">保险箱</text>
+    <text x="145" y="374" text-anchor="middle" class="zh" font-size="13" fill="#d8dee5">200 kg</text>
+    <!-- 离地 0.3 m 的把手 -->
+    <rect x="202" y="368" width="20" height="20" rx="4" fill="#d8dee5" stroke="#4d5663" stroke-width="2"/>
+    <circle cx="210" cy="378" r="5" fill="#a6402f"/>
+  </g>
+
+  <!-- 嫌疑人（按证词还原） -->
+  <g class="pull">
+    <path d="M472 420 L482 348 L498 420 M482 348 L466 420" stroke="#5d5344" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <path d="M482 348 L496 266 L470 336" stroke="#6b6152" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <circle cx="502" cy="238" r="18" fill="#d9c3a5" stroke="#6b6152" stroke-width="2"/>
+    <path d="M496 272 L434 210" stroke="#6b6152" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <circle cx="434" cy="210" r="7" fill="#d9c3a5" stroke="#6b6152" stroke-width="2"/>
+    <path d="M496 280 L534 320" stroke="#6b6152" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <text x="526" y="404" class="zh" font-size="14" fill="#5d5344">嫌疑人</text>
+  </g>
+
+  <!-- 绷直的绳子（几何比例与 2m / 1.2m / 1.6m 一致） -->
+  <path d="M210 378 L434 210" stroke="#a6402f" stroke-width="5" stroke-linecap="round"/>
+  <path class="ropeflow" d="M210 378 L434 210" stroke="#ffd9c9" stroke-width="2" marker-end="url(#ropeArrow)"/>
+  <g transform="rotate(-36.87 322 294)">
+    <text x="322" y="284" text-anchor="middle" class="zh" font-size="16" fill="#a6402f" font-weight="800">绷直绳长 L = 2 m</text>
+  </g>
+
+  <!-- 角度 θ -->
+  <path d="M210 378 A 44 44 0 0 1 246 350" fill="none" stroke="#2f6f7e" stroke-width="2"/>
+  <text x="252" y="362" class="zh" font-size="14" fill="#2f6f7e" font-weight="700">θ</text>
+
+  <!-- h1 = 0.3 m -->
+  <path d="M180 378 V420" stroke="#2f6f7e" stroke-width="2" marker-start="url(#dimArrow)" marker-end="url(#dimArrow)"/>
+  <path d="M180 378 H210" stroke="#2f6f7e" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="168" y="404" text-anchor="end" class="zh" font-size="15" fill="#2f6f7e" font-weight="700">h₁ = 0.3 m</text>
+
+  <!-- h2 = 1.5 m -->
+  <path d="M556 210 V420" stroke="#2f6f7e" stroke-width="2" marker-start="url(#dimArrow)" marker-end="url(#dimArrow)"/>
+  <path d="M434 210 H556" stroke="#2f6f7e" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="566" y="320" class="zh" font-size="15" fill="#2f6f7e" font-weight="700">h₂ = 1.5 m</text>
+
+  <!-- 水平距离 x = 1.6 m -->
+  <path d="M210 452 H434" stroke="#2f6f7e" stroke-width="2" marker-start="url(#dimArrow)" marker-end="url(#dimArrow)"/>
+  <path d="M210 420 V452 M434 210 V452" stroke="#2f6f7e" stroke-width="1" stroke-dasharray="4 3" opacity=".7"/>
+  <text x="322" y="476" text-anchor="middle" class="zh" font-size="15" fill="#2f6f7e" font-weight="700">水平距离 x = 1.6 m</text>
+
+  <!-- 保安证词气泡 -->
+  <g transform="translate(540 84)">
+    <rect x="0" y="0" width="216" height="76" rx="10" fill="#fffdf8" stroke="#a6402f" stroke-width="2"/>
+    <path d="M26 76 L40 100 L50 76" fill="#fffdf8" stroke="#a6402f" stroke-width="2"/>
+    <text x="14" y="28" class="zh" font-size="14" fill="#8f8676">保安证词</text>
+    <text x="14" y="55" class="zh" font-size="16" fill="#6b3227" font-weight="700">嫌疑人体重约 50 kg</text>
+  </g>
+  <text class="tag zh" x="556" y="60" font-size="13" fill="#a6402f">按证词还原 · 非实测</text>
+
+  <g transform="translate(44 44)">
+    <rect x="0" y="0" width="182" height="46" rx="6" fill="#fffdf8" opacity=".92" stroke="#c4b9a5"/>
+    <text x="12" y="29" class="zh" font-size="18" fill="#a6402f" font-weight="800">证据 03 · 证词还原</text>
+  </g>
+</svg>

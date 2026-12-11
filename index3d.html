@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>探案实验室 · 3D 勘验现场</title>
+  <link rel="stylesheet" href="css/style3d.css">
+  <link rel="stylesheet" href="css/panel_zoom.css">
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- 顶部标题栏 -->
+  <header class="hud-top">
+    <div class="hud-brand">
+      <span class="brand-mark">◉</span>
+      <div>
+        <div class="brand-name">探案实验室</div>
+        <div class="brand-sub">3D CRIME SCENE LAB</div>
+      </div>
+    </div>
+    <div class="hud-title">
+      <h1 id="caseTitle">案件加载中…</h1>
+      <p id="caseDomain">受力分析 · 摩擦力 · 牛顿第一定律</p>
+    </div>
+    <div class="hud-actions">
+      <span class="hud-count">线索 <b id="clueCount">0/6</b></span>
+      <button type="button" class="hud-btn ghost" id="btnForce">受力图 <b id="forceCount">0/2</b></button>
+      <button type="button" class="hud-btn ghost" id="btnReports">警方报告 <b id="reportCount">0/2</b></button>
+      <button type="button" class="hud-btn ghost" id="btnFullscreen">全屏</button>
+    </div>
+  </header>
+
+  <!-- 章节胶囊标签（参考案例视频右上角样式） -->
+  <div class="chapter-tag">PHY-004 · <b>第二幕</b> · 现场线索</div>
+
+  <!-- 2D 平面示意图：原位 → 拖痕 → 大门 与各线索点 -->
+  <aside class="minimap" id="minimap" aria-label="平面示意图">
+    <div class="minimap-head">平面示意图 <span>FLOOR PLAN</span></div>
+    <div id="minimapSvg"></div>
+    <div class="minimap-legend">
+      <span><i class="mp-line"></i>拖痕路径</span>
+      <span><i class="mp-dot"></i>线索点</span>
+      <span><i class="mp-done"></i>已收集</span>
+    </div>
+  </aside>
+
+  <!-- 案情简报 -->
+  <aside class="hud-brief zoom-panel" id="briefPanel">
+    <div class="brief-head">案情简报 <span>CASE BRIEF</span>
+      <div class="brief-tools">
+        <button type="button" class="brief-zoom" title="全屏放大" aria-label="全屏放大" aria-pressed="false">⤢ 全屏</button>
+      </div>
+    </div>
+    <p id="briefing"></p>
+    <div class="brief-question" id="questionMini"></div>
+  </aside>
+
+  <!-- 探索操作提示 -->
+  <div class="hud-help">
+    <span><b>拖拽</b> 旋转视角</span>
+    <span><b>滚轮</b> 缩放</span>
+    <span><b>点击</b> 高亮标记 / 纸质报告 / 实验区</span>
+  </div>
+
+  <!-- 字幕条（参考案例视频底部字幕样式） -->
+  <div class="subtitle-bar" id="subtitleBar" aria-live="polite">地上只留下一道长长的拖痕。</div>
+
+  <!-- 底部线索栏（密室游戏道具栏风格）+ 最右提交按钮 -->
+  <div class="tray-wrap">
+    <div class="tray" id="tray">
+      <div class="tray-label">线索栏 <span>EVIDENCE</span></div>
+      <div class="tray-slots" id="traySlots"></div>
+      <button type="button" class="submit-trigger" id="btnSubmit">
+        <span class="submit-icon">✓</span>
+        <span>提交推理</span>
+      </button>
+    </div>
+    <div class="tray-note">点击线索格可查看内容 · 收集齐后提交推理，系统将评分并还原真实推理过程</div>
+  </div>
+
+  <!-- 线索详情卡（点击底部线索格弹出） -->
+  <div class="detail-card zoom-panel hidden" id="detailCard" role="dialog" aria-label="线索详情">
+    <div class="detail-head">
+      <span class="detail-icon" id="detailIcon">📄</span>
+      <div>
+        <h3 id="detailTitle"></h3>
+        <p id="detailType"></p>
+      </div>
+      <button type="button" class="zoom-btn" title="全屏放大" aria-label="全屏放大" aria-pressed="false">⤢ 全屏</button>
+      <button type="button" class="close-btn" id="btnCloseDetail" aria-label="关闭">×</button>
+    </div>
+    <div class="detail-body">
+      <div class="detail-content" id="detailContent"></div>
+      <div class="detail-text" id="detailText"></div>
+      <div class="qty-row" id="detailQty"></div>
+      <div class="detail-source" id="detailSource"></div>
+    </div>
+  </div>
+
+  <!-- 提交推理模态框 -->
+  <div class="modal-mask hidden" id="submitMask">
+    <section class="modal submit-modal" role="dialog" aria-modal="true" aria-labelledby="submitTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="submitTitle">推理与提交</h2>
+          <p>依据现场线索完成受力分析</p>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseSubmit" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="question" id="questionText"></p>
+
+        <details class="formula-help">
+          <summary>查看公式提示</summary>
+          <div class="formula-help-body">
+            <div>μ = F / (m·g)</div>
+            <div>sinθ = (h₂ − h₁) / L，cosθ = x / L</div>
+            <div>T箱,min = μMg / (cosθ + μ·sinθ)</div>
+            <div>T人,max = μmg / (cosθ − μ·sinθ)</div>
+            <div>比较两者：谁先达到极限？</div>
+          </div>
+        </details>
+
+        <form id="reasonForm" novalidate>
+          <div class="calc-grid">
+            <label class="calc-field"><span>摩擦因数 μ</span><input type="number" step="any" inputmode="decimal" name="mu" placeholder="填写数值"></label>
+            <label class="calc-field"><span>sinθ</span><input type="number" step="any" inputmode="decimal" name="sin" placeholder="填写数值"></label>
+            <label class="calc-field"><span>cosθ</span><input type="number" step="any" inputmode="decimal" name="cos" placeholder="填写数值"></label>
+            <label class="calc-field"><span>T箱,min / N</span><input type="number" step="any" inputmode="decimal" name="TBoxMin" placeholder="填写数值"></label>
+            <label class="calc-field"><span>T人,max / N</span><input type="number" step="any" inputmode="decimal" name="TPersonMax" placeholder="填写数值"></label>
+          </div>
+
+          <fieldset class="choice-group">
+            <legend>保安是否说谎？</legend>
+            <div id="answerOptions" class="option-list"></div>
+          </fieldset>
+
+          <fieldset class="choice-group">
+            <legend>选择理由</legend>
+            <div id="reasonOptions" class="option-list"></div>
+          </fieldset>
+
+          <button type="submit" class="submit-btn">提交并评分</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- 结果模态框 -->
+  <div class="modal-mask hidden" id="resultMask">
+    <section class="modal result-modal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="resultTitle">判定结果</h2>
+          <p>评分与事件真实推理过程</p>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseResult" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body" id="resultPanel" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <!-- 保安回忆视频模态框 -->
+  <div class="modal-mask hidden" id="recallMask">
+    <section class="modal recall-modal" role="dialog" aria-modal="true" aria-labelledby="recallTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="recallTitle">保安回忆 · 证词回放</h2>
+          <p id="recallIntro"></p>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseRecall" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="video-stage">
+          <video id="recallVideo" src="media/guard_recall.mp4" autoplay loop controls playsinline></video>
+          <button type="button" class="suspect-hotspot" id="suspectHotspot" aria-label="点击嫌疑人获取体重线索">
+            <span class="hotspot-ring"></span>
+            <span class="hotspot-tip">点击嫌疑人</span>
+          </button>
+        </div>
+        <p class="recall-note" id="recallNote"></p>
+        <div class="recall-next">
+          <span>下一步 · 把证词里的绳力画成受力图</span>
+          <button type="button" class="submit-btn small" id="btnGoForce">构建受力图 →</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 警方报告模态框 -->
+  <div class="modal-mask hidden" id="reportMask">
+    <section class="modal report-modal" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="reportTitle">警方勘验报告</h2>
+          <p>与现场关系不大的实验与调查记录，点击归档到线索栏</p>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseReports" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body" id="reportList"></div>
+    </section>
+  </div>
+
+  <!-- 小铁块摩擦实验：玩家自己拉动，测力计实时读数 -->
+  <div class="modal-mask hidden" id="experimentMask">
+    <section class="modal experiment-modal" role="dialog" aria-modal="true" aria-labelledby="experimentTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="experimentTitle">警方小实验 · 拉动小铁块</h2>
+          <p>自己拉动铁块，观察弹簧测力计读数</p>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseExperiment" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="experiment-stage"><canvas id="experimentCanvas" width="720" height="340"></canvas></div>
+        <div class="experiment-readout" id="experimentReadout">拉力 F = 0.0 N · 物块静止</div>
+        <div class="experiment-result hidden" id="experimentResult"></div>
+        <div class="experiment-actions">
+          <button type="button" class="exp-btn ghost" id="btnDemoExperiment">一键演示拉动</button>
+          <button type="button" class="exp-btn ghost" id="btnResetExperiment">重新拉一次</button>
+        </div>
+        <p class="experiment-note" id="experimentNote"></p>
+      </div>
+    </section>
+  </div>
+
+  <!-- 受力分析构建：为保险箱 / 人拖拽标注四个力，并分解绳拉力 -->
+  <div class="modal-mask hidden" id="forceMask">
+    <section class="modal force-modal" role="dialog" aria-modal="true" aria-labelledby="forceTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="forceTitle">受力分析 · 构建受力图</h2>
+          <p>拖拽箭头标注四个力，再把绳拉力分解为水平与竖直分力</p>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseForce" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="force-topbar">
+          <div class="force-tabs">
+            <button type="button" class="force-tab active" data-target="box">① 保险箱受力</button>
+            <button type="button" class="force-tab" data-target="person">② 人受力</button>
+          </div>
+          <span class="force-progress" id="forceProgress">0 / 2 已完成</span>
+        </div>
+        <div class="force-stage"><canvas id="forceCanvas" width="760" height="420"></canvas></div>
+        <div class="force-palette-label">拖拽色块到物体中心，或点选后在画布上点按放置</div>
+        <div class="force-palette" id="forcePalette">
+          <button type="button" class="force-chip gravity" data-force="gravity"><i></i>重力 G</button>
+          <button type="button" class="force-chip normal" data-force="normal"><i></i>支持力 N</button>
+          <button type="button" class="force-chip friction" data-force="friction"><i></i>摩擦力 f</button>
+          <button type="button" class="force-chip tension" data-force="tension"><i></i>绳拉力 T</button>
+        </div>
+        <div class="hidden" id="forceCompWrap">
+          <div class="force-palette-label">绳力分解 · 把斜拉力拆成两个互相垂直的分力</div>
+          <div class="force-palette" id="forceCompPalette">
+            <button type="button" class="force-chip tx" data-force="tx"><i></i>水平分力 Tx</button>
+            <button type="button" class="force-chip ty" data-force="ty"><i></i>竖直分力 Ty</button>
+          </div>
+        </div>
+        <div class="force-readout" id="forceReadout">已放置 0 / 4 个箭头</div>
+        <div class="force-result hidden" id="forceResult" aria-live="polite"></div>
+        <div class="force-actions">
+          <button type="button" class="force-btn primary" id="btnCheckForce">检查受力图</button>
+          <button type="button" class="force-btn" id="btnResetForce">重画本图</button>
+          <button type="button" class="force-btn" id="btnSolveForce">查看正确示范</button>
+        </div>
+        <p class="force-note" id="forceNote"></p>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="js/cases.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/scene3d.js"></script>
+  <script src="js/frictionExperiment.js"></script>
+  <script src="js/forceAnalysis.js"></script>
+  <script src="js/panel_zoom.js"></script>
+  <script src="js/game3d.js"></script>
+</body>
+</html>

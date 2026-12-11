@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="警方现场实验：匀速拉动同材质4千克小物块，测力计读数20牛">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7f3ea"/><stop offset="1" stop-color="#e6dfd1"/>
+    </linearGradient>
+    <linearGradient id="blk4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9aa5b1"/><stop offset="1" stop-color="#64707c"/>
+    </linearGradient>
+    <marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2f6f7e"/>
+    </marker>
+    <style>
+      .zh { font-family: "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; }
+      .needle { animation: needle 2.2s ease-in-out infinite; transform-origin: 566px 320px; }
+      @keyframes needle { 0%,100% { transform: rotate(-2deg) } 50% { transform: rotate(2deg) } }
+      .slide { animation: slide 1.8s ease-in-out infinite; }
+      @keyframes slide { 0%,100% { transform: translateX(0) } 50% { transform: translateX(12px) } }
+      .pulse { animation: pulse 1.8s ease-in-out infinite; }
+      @keyframes pulse { 0%,100% { opacity:.85 } 50% { opacity:.45 } }
+    </style>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg4)"/>
+  <rect x="20" y="20" width="760" height="460" rx="10" fill="#fffdf8" opacity=".5" stroke="#c4b9a5" stroke-width="1.5"/>
+
+  <!-- 仓库地面（与现场同材质） -->
+  <path d="M40 360 H760" stroke="#6b6152" stroke-width="3"/>
+  <g stroke="#bcb19e" stroke-width="1" opacity=".75">
+    <path d="M100 372 H700"/><path d="M160 384 H640"/><path d="M220 396 H580"/>
+  </g>
+  <text x="46" y="354" class="zh" font-size="12" fill="#8f8676">仓库地面 · 与保险箱同材质</text>
+
+  <!-- 小物块 -->
+  <g class="slide">
+    <rect x="176" y="276" width="150" height="84" rx="6" fill="url(#blk4)" stroke="#4d5663" stroke-width="2.5"/>
+    <rect x="186" y="286" width="130" height="64" rx="3" fill="none" stroke="#c3cbd4" stroke-width="1.5"/>
+    <text x="251" y="316" text-anchor="middle" class="zh" font-size="21" fill="#f1f4f7" font-weight="800">4 kg</text>
+    <text x="251" y="338" text-anchor="middle" class="zh" font-size="12" fill="#d8dee5">小物块</text>
+  </g>
+
+  <!-- 水平拉力箭头 -->
+  <path d="M326 318 H486" stroke="#2f6f7e" stroke-width="4" marker-end="url(#ar4)"/>
+  <text x="406" y="302" text-anchor="middle" class="zh" font-size="15" fill="#2f6f7e" font-weight="700">水平匀速拉动</text>
+
+  <!-- 弹簧测力计 -->
+  <g>
+    <path d="M486 318 H506" stroke="#4d5663" stroke-width="3"/>
+    <rect x="506" y="288" width="130" height="64" rx="8" fill="#fffdf8" stroke="#4d5663" stroke-width="2.5"/>
+    <path d="M520 340 H622" stroke="#8f8676" stroke-width="1.5"/>
+    <g stroke="#8f8676" stroke-width="1">
+      <path d="M530 336 V342 M546 336 V342 M562 336 V342 M578 336 V342 M594 336 V342 M610 336 V342"/>
+    </g>
+    <g class="needle">
+      <path d="M566 320 L600 300" stroke="#a6402f" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <circle cx="566" cy="320" r="5" fill="#a6402f"/>
+    <text x="571" y="316" class="zh" font-size="20" fill="#a6402f" font-weight="800">20 N</text>
+    <text x="571" y="280" text-anchor="middle" class="zh" font-size="12" fill="#5d5344">弹簧测力计读数</text>
+  </g>
+
+  <!-- 匀速标注 -->
+  <g class="pulse">
+    <rect x="332" y="404" width="180" height="44" rx="8" fill="#e5f0f2" stroke="#bcd7dd"/>
+    <text x="422" y="432" text-anchor="middle" class="zh" font-size="17" fill="#2f6f7e" font-weight="700">匀速 ⇒ 受力平衡</text>
+  </g>
+  <text x="422" y="472" text-anchor="middle" class="zh" font-size="14" fill="#6b3227">μ = 20 N ÷ (4 kg × 10 N/kg) = 0.5</text>
+
+  <g transform="translate(44 44)">
+    <rect x="0" y="0" width="192" height="46" rx="6" fill="#fffdf8" opacity=".92" stroke="#c4b9a5"/>
+    <text x="12" y="29" class="zh" font-size="18" fill="#a6402f" font-weight="800">证据 04 · 警方实验</text>
+  </g>
+</svg>

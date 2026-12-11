@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>探案实验室 · 雨夜斑马线</title>
+  <link rel="stylesheet" href="css/style_rainy.css">
+  <link rel="stylesheet" href="css/panel_zoom.css">
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- 顶部标题栏 -->
+  <header class="hud-top">
+    <div class="hud-brand">
+      <span class="brand-mark">◉</span>
+      <div>
+        <div class="brand-name">探案实验室</div>
+        <div class="brand-sub">3D CRIME SCENE LAB</div>
+      </div>
+    </div>
+    <div class="hud-title">
+      <h1 id="caseTitle">案件加载中…</h1>
+      <p id="caseDomain">运动学 · 匀减速 · 由照片估算车速</p>
+    </div>
+    <div class="hud-actions">
+      <span class="hud-count">线索 <b id="clueCount">0/5</b></span>
+      <button type="button" class="hud-btn ghost" id="btnFullscreen">全屏</button>
+    </div>
+  </header>
+
+  <!-- 音频控制面板 -->
+  <div class="audio-panel" id="audioPanel" aria-label="音频控制">
+    <div class="audio-panel-head"><span class="au-icon">♪</span><b>声音</b><span class="au-sub">AUDIO</span></div>
+    <button type="button" class="au-btn" id="btnAudioToggle">🔊 声音开</button>
+    <button type="button" class="au-btn" id="btnAmbientToggle">背景音乐：开</button>
+    <button type="button" class="au-btn" id="btnVoiceToggle">人物配音：开</button>
+    <label class="au-volume">音量 <input type="range" id="audioVolume" min="0" max="100" value="55"><span id="audioVolumeText">55%</span></label>
+  </div>
+
+  <div class="chapter-tag">PHY-005 · <b>第二案</b> · 雨夜斑马线</div>
+
+  <!-- 视角导航（同一场景内跳转） -->
+  <div class="scene-switch" id="viewSwitch" role="tablist" aria-label="视角导航">
+    <button type="button" class="view-tab active" data-view="overview" role="tab">
+      <span class="scene-tab-num">◎</span>
+      <span><b>全景</b><i>全线观察</i></span>
+    </button>
+    <button type="button" class="view-tab" data-view="sceneA" role="tab">
+      <span class="scene-tab-num">A</span>
+      <span><b>案发现场</b><i>斑马线</i></span>
+    </button>
+    <button type="button" class="view-tab" data-view="sceneB" role="tab">
+      <span class="scene-tab-num">B</span>
+      <span><b>监控路口</b><i>距现场 100 m</i></span>
+    </button>
+  </div>
+
+  <!-- 路线示意图 -->
+  <aside class="minimap" id="minimap" aria-label="路线示意图">
+    <div class="minimap-head">路线示意图 <span>ROUTE MAP</span></div>
+    <div id="minimapSvg"></div>
+    <div class="minimap-legend">
+      <span><i class="mp-line"></i>行驶方向</span>
+      <span><i class="mp-dot"></i>线索点</span>
+      <span><i class="mp-done"></i>已收集</span>
+    </div>
+  </aside>
+
+  <!-- 案情简报 -->
+  <aside class="hud-brief zoom-panel" id="briefPanel">
+    <div class="brief-head">案情简报 <span>CASE BRIEF</span>
+      <div class="brief-tools">
+        <button type="button" class="brief-zoom" title="全屏放大" aria-label="全屏放大" aria-pressed="false">⤢ 全屏</button>
+        <button type="button" class="brief-speak" id="btnSpeakBrief" title="朗读案情简报" aria-label="朗读案情简报">🔊</button>
+      </div>
+    </div>
+    <p id="briefing"></p>
+    <div class="brief-question" id="questionMini"></div>
+  </aside>
+
+  <!-- 探索操作提示 -->
+  <div class="hud-help">
+    <span><b>拖拽</b> 旋转视角</span>
+    <span><b>滚轮</b> 缩放远近</span>
+    <span><b>点击</b> 高亮对象收集线索</span>
+    <span><b>视角</b> 全景 / 现场 / 监控路口</span>
+  </div>
+
+  <div class="subtitle-bar" id="subtitleBar" aria-live="polite">雨夜的路口，只剩下一道刹车痕。</div>
+
+  <!-- 底部线索栏 + 最右提交按钮 -->
+  <div class="tray-wrap">
+    <div class="tray" id="tray">
+      <div class="tray-label">线索栏 <span>EVIDENCE</span></div>
+      <div class="tray-slots" id="traySlots"></div>
+      <button type="button" class="submit-trigger" id="btnSubmit">
+        <span class="submit-icon">✓</span>
+        <span>提交推理</span>
+      </button>
+    </div>
+    <div class="tray-note">点击线索格查看内容 · 收集齐后提交，系统将评分并还原真实推理过程</div>
+  </div>
+
+  <!-- 线索详情卡 -->
+  <div class="detail-card zoom-panel hidden" id="detailCard" role="dialog" aria-label="线索详情">
+    <div class="detail-head">
+      <span class="detail-icon" id="detailIcon">📄</span>
+      <div>
+        <h3 id="detailTitle"></h3>
+        <p id="detailType"></p>
+      </div>
+      <button type="button" class="zoom-btn" title="全屏放大" aria-label="全屏放大" aria-pressed="false">⤢ 全屏</button>
+      <button type="button" class="close-btn" id="btnCloseDetail" aria-label="关闭">×</button>
+    </div>
+    <div class="detail-body">
+      <div class="detail-content" id="detailContent"></div>
+      <div class="detail-text" id="detailText"></div>
+      <div class="qty-row" id="detailQty"></div>
+      <div class="detail-source" id="detailSource"></div>
+      <button type="button" class="replay-voice hidden" id="btnReplayVoice">🔊 重听这段证词</button>
+    </div>
+  </div>
+
+  <!-- 监控三张连续照片 -->
+  <div class="modal-mask hidden" id="photoMask">
+    <section class="modal photo-modal" role="dialog" aria-modal="true" aria-labelledby="photoTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="photoTitle">路口监控 · 三张连续照片</h2>
+          <p>每隔 0.1 秒拍摄一张 · 参照物：垃圾桶 / 电线杆</p>
+        </div>
+        <button type="button" class="close-btn" id="btnClosePhoto" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="photo-strip" id="photoStrip"></div>
+        <div class="photo-readout" id="photoReadout"></div>
+        <div class="photo-note" id="photoNote"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 提交推理模态框（两道题） -->
+  <div class="modal-mask hidden" id="submitMask">
+    <section class="modal submit-modal" role="dialog" aria-modal="true" aria-labelledby="submitTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="submitTitle">推理与提交</h2>
+          <p>依据照片与现场线索完成两道题</p>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseSubmit" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="question" id="questionText"></p>
+        <form id="reasonForm" novalidate>
+          <fieldset class="choice-group">
+            <legend id="q1Legend">第一题 · 口供真假</legend>
+            <div id="q1Options" class="option-list"></div>
+          </fieldset>
+          <div class="fillup hidden" id="q1Fillup">
+            <label class="calc-field">
+              <span id="q1FillLabel"></span>
+              <input type="number" step="any" inputmode="decimal" name="q1Speed" placeholder="填写数值">
+            </label>
+          </div>
+          <fieldset class="choice-group">
+            <legend id="q2Legend">第二题 · 死因判断</legend>
+            <div id="q2Options" class="option-list"></div>
+          </fieldset>
+          <div class="fillup" id="q2Fillup">
+            <label class="calc-field">
+              <span id="q2FillLabel"></span>
+              <input type="number" step="any" inputmode="decimal" name="q2Speed" placeholder="填写数值">
+            </label>
+          </div>
+          <button type="submit" class="submit-btn">提交并评分</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- 结果模态框 -->
+  <div class="modal-mask hidden" id="resultMask">
+    <section class="modal result-modal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="resultTitle">判定结果</h2>
+          <p>评分与事件真实推理过程</p>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseResult" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body" id="resultPanel" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <!-- 结案还原视频 -->
+  <div class="modal-mask hidden" id="videoMask">
+    <section class="modal video-modal" role="dialog" aria-modal="true" aria-labelledby="videoTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="videoTitle">结案还原 · 雨夜真相</h2>
+          <p id="videoIntro"></p>
+        </div>
+        <button type="button" class="close-btn" id="btnCloseVideo" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="video-stage">
+          <video id="resultVideo" controls playsinline preload="none"></video>
+          <div class="video-caption hidden" id="videoCaption"></div>
+        </div>
+        <div class="video-ending" id="videoEnding"></div>
+        <div class="video-actions">
+          <button type="button" class="exp-btn ghost" id="btnReplayVideo">重新播放</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="js/cases_rainy.js"></script>
+  <script src="js/physics_rainy.js"></script>
+  <script src="js/scene3d_rainy.js"></script>
+  <script src="js/audio_rainy.js"></script>
+  <script src="js/panel_zoom.js"></script>
+  <script src="js/game3d_rainy.js"></script>
+<!-- 探案通关桥：判定通过时通知外层游戏发放星级与积分 -->
+<script>
+(function () {
+  if (window.top === window.self) return;
+  var sent = false;
+  setInterval(function () {
+    if (sent) return;
+    var ok = false;
+    try {
+      ok = !!document.querySelector('#resultPanel .verdict-banner.pass');
+      var panel = document.getElementById('resultPanel');
+      if (!ok && panel && /判定通过/.test(panel.textContent || '')) ok = true;
+    } catch (e) {}
+    if (ok) { sent = true; try { window.parent.postMessage({ type: 'pvz-detective-pass', level: 1 }, '*'); } catch (e) {} }
+  }, 600);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>探案实验室 · 牛顿电梯·死亡自由落体</title>
+  <link rel="stylesheet" href="css/style_newton.css">
+  <link rel="stylesheet" href="css/panel_zoom.css">
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- 顶部标题栏 -->
+  <header class="hud-top">
+    <div class="hud-brand">
+      <span class="brand-mark">◉</span>
+      <div>
+        <div class="brand-name">探案实验室</div>
+        <div class="brand-sub">3D ESCAPE LAB</div>
+      </div>
+    </div>
+    <div class="hud-title">
+      <h1 id="caseTitle">案件加载中…</h1>
+      <p id="caseDomain">牛顿第二定律 · 受力分解 · 超重与失重</p>
+    </div>
+    <div class="hud-actions">
+      <span class="hud-count">线索 <b id="clueCount">0/13</b></span>
+      <button type="button" class="hud-btn ghost" id="btnFullscreen">全屏</button>
+    </div>
+  </header>
+
+  <!-- 音频控制面板 -->
+  <div class="audio-panel" id="audioPanel" aria-label="音频控制">
+    <div class="audio-panel-head"><span class="au-icon">♪</span><b>声音</b><span class="au-sub">AUDIO</span></div>
+    <button type="button" class="au-btn" id="btnAudioToggle">🔊 声音开</button>
+    <button type="button" class="au-btn" id="btnAmbientToggle">背景音乐：开</button>
+    <button type="button" class="au-btn" id="btnVoiceToggle">语音播报：开</button>
+    <label class="au-volume">音量 <input type="range" id="audioVolume" min="0" max="100" value="38"><span id="audioVolumeText">38%</span></label>
+  </div>
+
+  <div class="chapter-tag">PHY-006 · <b>第三案</b> · 牛顿电梯</div>
+
+  <!-- 视角导航 -->
+  <div class="scene-switch" id="viewSwitch" role="tablist" aria-label="视角导航">
+    <button type="button" class="view-tab active" data-view="overview" role="tab"><span class="scene-tab-num">◎</span><span><b>全景</b><i>轿厢全貌</i></span></button>
+    <button type="button" class="view-tab" data-view="lock1" role="tab"><span class="scene-tab-num">1</span><span><b>第一锁</b><i>斜面拉力</i></span></button>
+    <button type="button" class="view-tab" data-view="lock2" role="tab"><span class="scene-tab-num">2</span><span><b>第二锁</b><i>直道斜面</i></span></button>
+    <button type="button" class="view-tab" data-view="lock3" role="tab"><span class="scene-tab-num">3</span><span><b>第三锁</b><i>斜面+水平道</i></span></button>
+  </div>
+
+  <!-- 电梯平面图 -->
+  <aside class="minimap" id="minimap" aria-label="电梯平面图">
+    <div class="minimap-head">电梯平面图 <span>CABIN MAP</span></div>
+    <div id="minimapSvg"></div>
+    <div class="minimap-legend">
+      <span><i class="mp-locked"></i>未解锁</span>
+      <span><i class="mp-open"></i>已解锁</span>
+    </div>
+  </aside>
+
+  <!-- 密室简报 -->
+  <aside class="hud-brief zoom-panel" id="briefPanel">
+    <div class="brief-head">密室简报 <span>ESCAPE BRIEF</span>
+      <div class="brief-tools">
+        <button type="button" class="brief-zoom" title="全屏放大" aria-label="全屏放大" aria-pressed="false">⤢ 全屏</button>
+        <button type="button" class="brief-speak" id="btnSpeakBrief" title="朗读简报" aria-label="朗读简报">🔊</button>
+      </div>
+    </div>
+    <p id="briefing"></p>
+  </aside>
+
+  <!-- 三锁进度 -->
+  <div class="lock-progress" id="lockProgress"></div>
+
+  <div class="hud-help">
+    <span><b>拖拽</b> 旋转视角</span>
+    <span><b>滚轮</b> 缩放</span>
+    <span><b>点击</b> 装置收集线索</span>
+    <span><b>依次</b> 解开三道锁</span>
+  </div>
+
+  <div class="subtitle-bar" id="subtitleBar" aria-live="polite">三道锁依次解开。任意错误，电梯自由落体。</div>
+
+  <!-- 线索详情卡 -->
+  <div class="detail-card zoom-panel hidden" id="detailCard" role="dialog" aria-label="线索详情">
+    <div class="detail-head">
+      <span class="detail-icon" id="detailIcon">📄</span>
+      <div><h3 id="detailTitle"></h3><p id="detailType"></p></div>
+      <button type="button" class="zoom-btn" title="全屏放大" aria-label="全屏放大" aria-pressed="false">⤢ 全屏</button>
+      <button type="button" class="close-btn" id="btnCloseDetail" aria-label="关闭">×</button>
+    </div>
+    <div class="detail-body">
+      <div class="detail-content" id="detailContent"></div>
+      <div class="detail-source" id="detailSource"></div>
+      <button type="button" class="replay-voice hidden" id="btnReplayVoice">🔊 重听这段讲解</button>
+    </div>
+  </div>
+
+  <!-- 密码输入模态框 -->
+  <div class="modal-mask hidden" id="lockMask">
+    <section class="modal lock-modal" role="dialog" aria-modal="true" aria-labelledby="lockModalTitle">
+      <div class="modal-head">
+        <div><h2 id="lockModalTitle">解锁</h2><p id="lockModalSub"></p></div>
+        <button type="button" class="close-btn" id="btnCloseLock" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="lock-rule" id="lockRule"></p>
+        <div class="answer-area" id="answerArea"></div>
+        <div class="keypad" id="keypad"></div>
+        <div class="choice-area hidden" id="choiceArea"></div>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" id="btnHintVoice">🔊 复述要求</button>
+          <button type="button" class="unlock-btn" id="btnUnlock">确认解锁</button>
+        </div>
+        <div class="collected-note" id="collectedNote"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 死亡窗口 -->
+  <div class="ending-mask hidden" id="deathMask">
+    <div class="ending-card death">
+      <div class="ending-icon">☠</div>
+      <h2 id="deathTitle">你已死亡</h2>
+      <p id="deathText"></p>
+      <button type="button" class="retry-btn" id="btnRetry">↻ 重新挑战</button>
+    </div>
+  </div>
+
+  <!-- 逃脱窗口 -->
+  <div class="ending-mask hidden" id="escapeMask">
+    <div class="ending-card escape">
+      <div class="ending-icon">🎉</div>
+      <h2 id="escapeTitle">恭喜你已逃脱！</h2>
+      <p id="escapeText"></p>
+      <button type="button" class="retry-btn" id="btnReplay">↻ 再玩一次</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="js/cases_newton.js"></script>
+  <script src="js/physics_newton.js"></script>
+  <script src="js/scene3d_newton.js"></script>
+  <script src="js/audio_newton.js"></script>
+  <script src="js/panel_zoom.js"></script>
+  <script src="js/game3d_newton.js"></script>
+<script>
+(function(){
+  var tries=0;
+  var t=setInterval(function(){
+    tries++;
+    if(window.__gameNewton){
+      clearInterval(t);
+      try{ window.__gameNewton.focusView('lock1', true); }
+      catch(e){ document.title='PREVIEW ERROR: '+e.message; }
+    } else if(tries>80){ clearInterval(t); document.title='PREVIEW TIMEOUT'; }
+  },50);
+})();
+</script>
+</body>
+</html>
