@@ -203,6 +203,14 @@ body.teacher-mode #teacherScreen{display:flex!important;}
 .bb-ic{font-size:32px;width:44px;text-align:center;flex-shrink:0}
 .bb-title{font-weight:900;font-size:17px;color:#4e3420}.bb-desc{font-size:11px;color:#8d7f6a;margin-top:3px}
 .bb-arrow{font-size:30px;color:#a1887f;margin-left:auto}
+.notice-banner{display:flex;align-items:center;gap:10px;background:linear-gradient(160deg,#fff3e0,#ffe0b2);border:3px solid #ef6c00;border-radius:14px;padding:10px 12px;margin-top:6px;font-size:13px;color:#5d4037}
+.notice-banner #noticeBannerText{flex:1;line-height:1.5}
+.notice-banner .btn{flex-shrink:0}
+.notice-item{border-bottom:1px dashed #d7ccc8;padding:10px 2px}
+.notice-item:last-child{border-bottom:none}
+.notice-item h4{margin:0 0 4px;color:#c2185b;font-size:15px}
+.notice-item .meta{font-size:11px;color:#999;margin-bottom:6px}
+.notice-item .body{white-space:pre-wrap;font-size:13px;color:#4e3420;line-height:1.6}
 
 /* 弹窗右上角关闭按钮 */
 .modal-card{position:relative}
@@ -365,6 +373,10 @@ body.detective-fs .detective-fs-bar{display:block}
       <div><div class="bb-title">探案模式</div><div class="bb-desc">两起案件，收集线索成为星级侦探</div></div>
       <div class="bb-arrow">›</div>
     </div>
+    <div id="noticeBanner" class="notice-banner" style="display:none">
+      <div id="noticeBannerText"></div>
+      <button class="btn small" onclick="openNoticeBoard()">查看公告</button>
+    </div>
   </div>
 </div>
 
@@ -477,6 +489,9 @@ body.detective-fs .detective-fs-bar{display:block}
   <div class="quiz-image-wrap"><img id="quizImage" loading="lazy"></div>
   <div id="quizQuestion"></div>
   <div id="quizOptions"></div>
+  <div id="quizResultTip" style="display:none;margin-top:14px;padding:11px 13px;border-radius:10px;background:#fff3cd;border:1px solid #ffc107;color:#7a5b00;font-size:13px;font-weight:700;line-height:1.6">
+    ❌ 答错了～正确答案已用<span style="color:#2e7d32;font-weight:900">绿色</span>标出。看明白后点右上角 <b>✕</b> 继续游戏。
+  </div>
   <button class="btn" id="quizSubmit" style="display:none" onclick="submitAnswer()">提交答案</button>
 </div></div>
 
@@ -503,6 +518,14 @@ body.detective-fs .detective-fs-bar{display:block}
   <h2 id="resultTitle">游戏结束</h2>
   <div style="text-align:center;font-size:19px;font-weight:900;margin-bottom:12px" id="resultScore"></div>
   <div id="rewardNotice" style="text-align:center;color:#c2185b;font-weight:800;margin-bottom:14px"></div>
+  <div id="pkConfirmArea" style="display:none;text-align:center;margin-bottom:14px">
+    <div id="pkConfirmInfo" style="color:#555;font-weight:700;margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button class="btn" onclick="pkSubmitResult(true)">✅ 确认结果</button>
+      <button class="btn purple" onclick="pkSubmitResult(false)">⚠️ 申诉：我认为我赢</button>
+      <button class="btn gray" onclick="pkRefundRoom()">退款退出</button>
+    </div>
+  </div>
   <div id="wrongArea" style="max-height:38vh;overflow-y:auto"></div>
   <button class="btn" onclick="location.reload()">返回主页</button>
 </div></div>
@@ -543,6 +566,14 @@ body.detective-fs .detective-fs-bar{display:block}
   </div>
   <div id="musicPreview" class="hide"><p style="color:#2e7d32;font-weight:800">✅ 音乐已加载</p><button class="btn" onclick="saveMusic()">保存并关闭</button></div>
   <button class="btn gray" onclick="cancelBox()">放回背包</button>
+</div></div>
+
+<!-- 全体公告（学生端） -->
+<div class="modal" id="noticeModal"><div class="modal-card" style="text-align:left;max-width:560px">
+  <button class="modal-close" onclick="closeModal('noticeModal')" title="关闭">✕</button>
+  <h2>📢 班级公告</h2>
+  <div id="noticeBoard" style="max-height:60vh;overflow-y:auto"></div>
+  <button class="btn gray" onclick="closeModal('noticeModal')">关闭</button>
 </div></div>
 
 <!-- 教师审核：修改共享角色形象 -->
@@ -615,6 +646,8 @@ body.detective-fs .detective-fs-bar{display:block}
     <button class="tab-btn" data-tab="feedback" onclick="teacherTab('feedback')">💌 意见箱</button>
     <button class="tab-btn" data-tab="audit" onclick="teacherTab('audit')">💎 共享审核</button>
     <button class="tab-btn" data-tab="privacy" onclick="teacherTab('privacy')">🛡️ 隐私签署</button>
+    <button class="tab-btn" data-tab="points" onclick="teacherTab('points')">💰 发积分</button>
+    <button class="tab-btn" data-tab="notice" onclick="teacherTab('notice')">📢 公告</button>
   </div>
 
   <div class="panel" id="panel-chest">
@@ -700,6 +733,54 @@ body.detective-fs .detective-fs-bar{display:block}
       <button class="btn purple small" onclick="exportConsentCSV()">📗 导出签署名单 CSV</button>
     </div>
     <div class="scroll-x"><table class="data-table"><thead><tr><th>序号</th><th>签署时间</th><th>真实姓名</th><th>昵称</th><th>班级</th><th>声明版本</th><th>设备号</th></tr></thead><tbody id="consentBody"></tbody></table></div>
+  </div>
+
+  <div class="panel" id="panel-points">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">给指定学生账号发放积分。学生下次进入游戏会自动同步到账，发放记录留痕可查。</div>
+    <div class="stu-card" style="max-width:760px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%">
+        <label style="font-weight:700;font-size:13px">搜索学生（真实姓名/昵称/班级）
+          <input id="grantSearch" placeholder="输入关键字筛选" style="width:100%;margin-top:6px" oninput="renderGrantSelect()">
+        </label>
+        <label style="font-weight:700;font-size:13px">选择学生
+          <select id="grantStudent" style="width:100%;margin-top:6px"></select>
+        </label>
+        <label style="font-weight:700;font-size:13px">发放积分（可正可负）
+          <input id="grantAmount" type="number" value="10" style="width:100%;margin-top:6px">
+        </label>
+        <label style="font-weight:700;font-size:13px">发放原因
+          <input id="grantReason" placeholder="例如：课堂表现优秀" style="width:100%;margin-top:6px">
+        </label>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn green" onclick="teacherGrantPoints()">💰 确认发放</button>
+        <button class="btn gray small" onclick="loadTeacherData()">刷新数据</button>
+      </div>
+      <div id="grantBalance" style="margin-top:10px;color:#546e7a;font-size:13px"></div>
+    </div>
+    <h3 style="margin:20px 0 10px">📜 发放记录</h3>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>时间</th><th>真实姓名</th><th>昵称</th><th>班级</th><th>积分变动</th><th>原因</th><th>操作人</th></tr></thead><tbody id="grantBody"></tbody></table></div>
+  </div>
+
+  <div class="panel" id="panel-notice">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">向全体玩家发布公告。学生进入游戏时会在首页看到最新公告横幅，也可随时点「📢 公告」查看全部。</div>
+    <div class="stu-card" style="max-width:760px">
+      <label style="font-weight:700;font-size:13px">公告标题
+        <input id="noticeTitle" maxlength="40" placeholder="例如：本周答题活动开始啦" style="width:100%;margin-top:6px">
+      </label>
+      <label style="font-weight:700;font-size:13px;display:block;margin-top:12px">公告内容
+        <textarea id="noticeContent" rows="3" maxlength="500" placeholder="输入公告正文…" style="width:100%;margin-top:6px"></textarea>
+      </label>
+      <label style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;margin-top:10px">
+        <input type="checkbox" id="noticePinned"> 置顶显示
+      </label>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn pink" onclick="publishNotice()">📢 发布公告</button>
+        <button class="btn gray small" onclick="loadTeacherData()">刷新数据</button>
+      </div>
+    </div>
+    <h3 style="margin:20px 0 10px">📋 历史公告</h3>
+    <div id="noticeList"></div>
   </div>
 </div>
 
@@ -806,11 +887,52 @@ function reopenPrivacy() {
   document.getElementById('privacyModal').classList.add('active');
 }
 function isTeacherMode() { return location.search.indexOf('teacher') >= 0; }
+
+/* ---------- 学生端：全体公告 ---------- */
+function sortedNotices() {
+  const arr = LS.get('pvz_notices', []);
+  return arr.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) ||
+    String(b.created_at || '').localeCompare(String(a.created_at || '')));
+}
+async function syncNotices() {
+  if (!sb) return;
+  try {
+    const { data, error } = await sb.from('announcements').select('*').order('id', { ascending: false }).limit(50);
+    if (error || !data) return;
+    LS.set('pvz_notices', data);
+    const top = sortedNotices()[0];
+    const banner = document.getElementById('noticeBanner');
+    if (top && banner) {
+      document.getElementById('noticeBannerText').innerHTML = (top.pinned ? '📌 ' : '📢 ') + escapeHTML(top.title || '') +
+        '：' + escapeHTML((top.content || '').slice(0, 60)) + ((top.content || '').length > 60 ? '…' : '');
+      banner.style.display = 'flex';
+    }
+  } catch (e) { console.warn('公告加载失败', e); }
+}
+function openNoticeBoard() {
+  const list = sortedNotices();
+  document.getElementById('noticeBoard').innerHTML = list.map(n =>
+    `<div class="notice-item"><h4>${n.pinned ? '📌 ' : ''}${escapeHTML(n.title || '')}</h4>
+      <div class="meta">${escapeHTML((n.created_at || '').slice(0, 16).replace('T', ' '))} · ${escapeHTML(n.author || '教师')}</div>
+      <div class="body">${escapeHTML(n.content || '')}</div></div>`).join('')
+    || '<div style="color:#999;text-align:center;padding:20px">暂无公告</div>';
+  document.getElementById('noticeModal').classList.add('active');
+}
 function enterAfterPrivacy() {
   if (identity) {
     document.getElementById('uiName').textContent = '👤 ' + identity.nickname;
     showScreen('levelScreen');
     if (researchAllowed()) { saveIdentityToCloud(); syncChestsFromCloud(); syncApprovedChars(); }
+    syncNotices();
+    const cached = sortedNotices()[0];
+    if (cached) {
+      const banner = document.getElementById('noticeBanner');
+      if (banner) {
+        document.getElementById('noticeBannerText').innerHTML = (cached.pinned ? '📌 ' : '📢 ') + escapeHTML(cached.title || '') +
+          '：' + escapeHTML((cached.content || '').slice(0, 60)) + ((cached.content || '').length > 60 ? '…' : '');
+        banner.style.display = 'flex';
+      }
+    }
   } else {
     showScreen('loginScreen');
   }
@@ -1016,6 +1138,84 @@ function characterSVG(cfg) {
 
 const ZSKIN = { main: '#a9bb91', dark: '#78896a', light: '#c8d4b4' };
 function zcfg(shape, hat, extra) { return Object.assign({ shape, zombie: true, main: ZSKIN.main, dark: ZSKIN.dark, light: ZSKIN.light, hat, face: 'sad' }, extra || {}); }
+
+/* ---------- 画风一致：从上传照片提取主色，套用内置卡通渲染模板 ----------
+   内置角色全部由 characterSVG(cfg) 绘制（形状 + 主色/暗色/亮色 + 帽子 + 武器）。
+   为了让新角色与内置画风一致，我们不直接贴照片，而是：
+   1) 采样照片主色；2) 生成同结构 cfg；3) 用同一个 characterSVG 渲染成图存档。
+   僵尸统一走 ZSKIN 灰绿皮肤 + zombieOverlay，只保留照片影响的帽子/造型差异，
+   因此新僵尸与内置僵尸画风一致；植物用照片主色但沿用同一批造型，画风一致。 */
+function rgbToHex(r, g, b) {
+  const h = x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0');
+  return '#' + h(r) + h(g) + h(b);
+}
+function hexToRgb(hex) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
+  return m ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) } : { r: 255, g: 213, b: 79 };
+}
+function shiftColor(rgb, k) {
+  // k<0 变暗，k>0 变亮（向白色靠拢）
+  if (k < 0) return rgbToHex(rgb.r * (1 + k), rgb.g * (1 + k), rgb.b * (1 + k));
+  return rgbToHex(rgb.r + (255 - rgb.r) * k, rgb.g + (255 - rgb.g) * k, rgb.b + (255 - rgb.b) * k);
+}
+function extractDominantColor(img) {
+  // 取图片中间区域像素的加权平均，忽略接近纯白/透明的背景，得到一个有代表性的主色
+  try {
+    const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+    const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 32, 32);
+    const d = ctx.getImageData(0, 0, 32, 32).data;
+    let r = 0, g = 0, b = 0, w = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const R = d[i], G = d[i + 1], B = d[i + 2], A = d[i + 3];
+      if (A < 128) continue;
+      const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+      if (mx > 244 && mn > 244) continue;       // 近白背景
+      const weight = 0.4 + (mx - mn) / 255;      // 略偏向饱和像素
+      r += R * weight; g += G * weight; b += B * weight; w += weight;
+    }
+    if (!w) return { r: 255, g: 213, b: 79 };
+    return { r: r / w, g: g / w, b: b / w };
+  } catch (e) { return { r: 255, g: 213, b: 79 }; }
+}
+function photoToCartoonCfg(img, isZombie) {
+  const dom = extractDominantColor(img);
+  const main = rgbToHex(dom.r, dom.g, dom.b);
+  const shapes = ['dragon', 'frog', 'nezha'];
+  const shape = shapes[Math.floor(Math.random() * shapes.length)];
+  if (isZombie) {
+    // 僵尸保持统一灰绿皮肤（画风一致），用照片主色轻微影响帽子颜色倾向，造型从内置模板取
+    const hats = ['none', 'cone', 'bucket', 'football', 'pigtail'];
+    const hat = hats[Math.floor(Math.random() * hats.length)];
+    return zcfg(shape, hat, { face: Math.random() < .5 ? 'sad' : 'angry' });
+  }
+  // 植物：照片主色作为主体色，暗色/亮色由主色派生，帽子/武器从内置模板取
+  const hats = ['sprout', 'none', 'ribbon'];
+  const accs = ['pea', 'corn', 'ice', 'repeat', 'cannon'];
+  const faces = ['happy', 'angry', 'sad'];
+  const cfg = {
+    shape, main,
+    dark: shiftColor(dom, -0.28),
+    light: shiftColor(dom, 0.34),
+    hat: hats[Math.floor(Math.random() * hats.length)],
+    acc: accs[Math.floor(Math.random() * accs.length)],
+    face: faces[Math.floor(Math.random() * faces.length)]
+  };
+  if (cfg.hat === 'ribbon') cfg.ribbon = true;
+  return cfg;
+}
+function cfgToCanvas(cfg, size) {
+  // 用与内置角色完全相同的渲染器，把 cfg 画成图，保证画风一致且沿用 base64 字段链路
+  const svg = characterSVG(cfg);
+  const c = document.createElement('canvas'); c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+  return new Promise(resolve => {
+    const im = new Image();
+    im.onload = () => { ctx.drawImage(im, 0, 0, size, size); resolve(c.toDataURL('image/png')); };
+    im.onerror = () => resolve(c.toDataURL('image/png'));
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
 
 const PLANT_DEFS = {
   peashooter: { key: 'peashooter', name: '豌豆射手', hp: 300, dmg: 20, atk: 1.4, cost: 0, desc: '圆滚滚的黄色小龙吐出豌豆，藤蔓尾巴轻轻摇摆，头顶顶着一片小叶子。', cfg: { shape: 'dragon', main: '#ffd54f', dark: '#f9a825', light: '#fff3c4', hat: 'sprout', acc: 'pea', face: 'happy' } },
@@ -1332,9 +1532,11 @@ function tick(ts) {
       else if (z.stunUntil <= now) {
         const defensive = isDefensive(blocker.def);
         const limit = hitLimit(blocker.def); // 防御 10 次 / 攻击 2 次
-        const stopX = blocker.x + (defensive ? 5.8 : 4.2);
+        // 停在接触判定窗口(|p.x-z.x|<4)之内，保证僵尸能稳定持续啃食，不会被弹到窗口外导致永远咬不到
+        const stopX = blocker.x + 3.0;
         if (z.x < stopX) z.x = stopX; // 抵挡期间不能穿过植物
-        if (!blocker.hits) { blocker.hits = 0; blocker.lastBite = now; }
+        // 只在首次接触时初始化；不能用 !hits 判断，否则 hits=0 时每帧都重置 lastBite，冷却永远凑不满 800ms
+        if (blocker.lastBite === undefined) { blocker.hits = 0; blocker.lastBite = now - 800; }
         if (now - blocker.lastBite >= 800) {
           blocker.lastBite = now;
           blocker.hits++;
@@ -1402,6 +1604,7 @@ function startGame(level) {
   toast('答题获得植物，点击卡槽再点击草坪种下！');
 }
 function gameOver(win) {
+  const pkca0 = document.getElementById('pkConfirmArea'); if (pkca0) pkca0.style.display = 'none';
   state.running = false; if (state.raf) cancelAnimationFrame(state.raf);
   Audio8.playSfx(win ? 'win' : 'lose');
   if (state.mode === 'single' && win) {
@@ -1425,8 +1628,11 @@ function backToLevels() {
 
 /* ================= 答题 ================= */
 let currentQ = null, selectedOpts = new Set(), quizStart = 0, quizCb = null, quizModify = 0;
+// 答错后停留：暂存回调与参数，等玩家点右上角关闭按钮才继续游戏
+let quizAwaitingClose = false, quizPendingCb = null, quizPendingArgs = null, quizAnswered = false;
 function showQuestion(q, multi, cb) {
   currentQ = q; quizCb = cb; selectedOpts = new Set(); quizStart = Date.now(); quizModify = 0;
+  quizAwaitingClose = false; quizPendingCb = null; quizPendingArgs = null; quizAnswered = false;
   document.getElementById('quizQuestion').textContent = q.q;
   const img = document.getElementById('quizImage');
   const src = qImgSrc(q);
@@ -1434,15 +1640,33 @@ function showQuestion(q, multi, cb) {
   document.getElementById('quizOptions').innerHTML = (q.options || []).map((o, i) =>
     `<button class="option" id="opt${i}" onclick="pickOption(${i},${!!multi})">${String.fromCharCode(65 + i)}. ${o}</button>`).join('');
   document.getElementById('quizSubmit').style.display = multi ? 'block' : 'none';
+  const tip = document.getElementById('quizResultTip'); if (tip) tip.style.display = 'none';
+  disableOptions(false);
   state.paused = true; // 答题期间植物与僵尸全部停止行动
   document.getElementById('quizModal').classList.toggle('quiz-right', state.mode === 'pk');
   document.getElementById('quizModal').classList.add('active');
 }
+// 答错停留期间锁定选项，防止重复点击/重复提交
+function disableOptions(disabled) {
+  document.querySelectorAll('#quizOptions .option').forEach(o => {
+    o.disabled = !!disabled;
+    o.style.cursor = disabled ? 'default' : 'pointer';
+  });
+}
 function closeQuizModal() {
   document.getElementById('quizModal').classList.remove('active');
+  // 若处于“答错待继续”：此刻才真正结算（计分/音效/惩罚/加植物僵尸等）
+  if (quizAwaitingClose) {
+    const cb = quizPendingCb, args = quizPendingArgs;
+    quizAwaitingClose = false; quizPendingCb = null; quizPendingArgs = null;
+    currentQ = null; quizCb = null; state.paused = false;
+    if (cb) cb.apply(null, args);
+    return;
+  }
   state.paused = false; currentQ = null; quizCb = null;
 }
 function pickOption(i, multi) {
+  if (quizAnswered) return; // 已作答，等待关闭，不再接受选择
   if (!multi) { selectedOpts = new Set([i]); setTimeout(submitAnswer, 180); }
   else {
     quizModify++;
@@ -1451,19 +1675,33 @@ function pickOption(i, multi) {
   }
 }
 function submitAnswer() {
-  if (!currentQ) return;
+  if (!currentQ || quizAnswered) return;
   const r = currentQ.answer || [];
   const correct = r.length === selectedOpts.size && r.every(i => selectedOpts.has(i));
   const secs = Math.round((Date.now() - quizStart) / 1000);
-  const opts = document.querySelectorAll('.option');
-  r.forEach(i => { if (opts[i]) opts[i].classList.add('right'); });
+  const opts = document.querySelectorAll('#quizOptions .option');
+  r.forEach(i => { if (opts[i]) opts[i].classList.add('right'); }); // 正确答案标绿
   selectedOpts.forEach(i => { if (!r.includes(i) && opts[i]) opts[i].classList.add('wrong'); });
+  quizAnswered = true;
+  disableOptions(true); // 锁定选项
+  document.getElementById('quizSubmit').style.display = 'none'; // 提交后隐藏提交按钮
   if (!correct) recordWrong(currentQ, secs, quizModify);
   recordAttempt(currentQ, correct);
-  document.getElementById('quizModal').classList.remove('active');
-  state.paused = false;
-  const cb = quizCb; currentQ = null; quizCb = null;
-  if (cb) cb(correct, secs, quizModify, currentQ);
+
+  if (correct) {
+    // 答对：保持原逻辑，立即关闭并继续游戏
+    const cb = quizCb;
+    document.getElementById('quizModal').classList.remove('active');
+    state.paused = false; currentQ = null; quizCb = null;
+    if (cb) cb(correct, secs, quizModify, null);
+  } else {
+    // 答错：停留展示正确答案，暂存结算回调，等玩家点右上角 ✕ 才继续
+    quizAwaitingClose = true;
+    quizPendingCb = quizCb;
+    quizPendingArgs = [correct, secs, quizModify, null];
+    const tip = document.getElementById('quizResultTip'); if (tip) tip.style.display = 'block';
+    // 保持 state.paused = true，游戏继续暂停；弹窗不关闭
+  }
 }
 function openQuiz() {
   if (!state.running) { toast('请先进入关卡或对战', 'warn'); return; }
@@ -1727,7 +1965,7 @@ function updateMusicButton() {
 }
 
 /* ================= 背包与自定义角色 ================= */
-let tempPhotoBase64 = '', tempMusicBase64 = '', currentBoxType = '';
+let tempPhotoBase64 = '', tempMusicBase64 = '', tempPhotoCfg = null, currentBoxType = '';
 function addChest(type, silent) {
   const b = LS.get('pvz_backpack', {});
   b[type] = (b[type] || 0) + 1; LS.set('pvz_backpack', b);
@@ -1768,17 +2006,21 @@ function cancelBox() {
   document.getElementById('customModal').classList.remove('active');
   toast('宝箱已放回背包');
 }
-function processPhoto(input) {
+async function processPhoto(input) {
   const f = input.files[0]; if (!f) return;
   const fr = new FileReader();
-  fr.onload = () => {
+  fr.onload = async () => {
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
+      const isZ = (currentBoxType || '').indexOf('zombie') >= 0;
+      // 画风一致：提取照片主色 → 套内置卡通模板 → 用同一渲染器生成形象，而不是直接贴照片
+      tempPhotoCfg = photoToCartoonCfg(img, isZ);
+      tempPhotoBase64 = await cfgToCanvas(tempPhotoCfg, 128);
       const cv = document.getElementById('qCanvas'), ctx = cv.getContext('2d');
-      ctx.imageSmoothingEnabled = false;
-      const s = Math.min(img.width, img.height);
-      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 64, 64);
-      tempPhotoBase64 = cv.toDataURL('image/png');
+      ctx.clearRect(0, 0, 64, 64);
+      const im = new Image();
+      im.onload = () => ctx.drawImage(im, 0, 0, 64, 64);
+      im.src = tempPhotoBase64;
       document.getElementById('photoArea').classList.add('hide');
       document.getElementById('photoPreview').classList.remove('hide');
     };
@@ -1808,8 +2050,8 @@ function saveCustomChar() {
     name, hp: isZ ? (Number(document.getElementById('charHp').value) || base.hp) : (base.hp || 300),
     dmg: isZ ? 0 : (base.dmg || 25), atk: isZ ? 0 : Number(document.getElementById('charSpeed').value),
     speed: isZ ? (Number(document.getElementById('charSpeed').value) || .35) : .32,
-    base64: tempPhotoBase64, color: '#8bc34a',
-    desc: '由同学上传形象，结合' + (isZ ? '僵尸' : '植物') + '特点生成；' + (shared ? '需老师审核后全班可用' : '仅限本机')
+    base64: tempPhotoBase64, cfg: tempPhotoCfg, color: '#8bc34a',
+    desc: '由同学上传形象，提取主色后套用内置卡通画风生成（与原有角色同一画风）；结合' + (isZ ? '僵尸' : '植物') + '特点；' + (shared ? '需老师审核后全班可用' : '仅限本机')
   };
   document.getElementById('customModal').classList.remove('active');
   if (shared) {
@@ -1952,9 +2194,12 @@ function pkWatchRoom() {
       if (!room.guest_device) return;               // 必须双方到齐才开战
       state.stake = room.stake || state.stake;
       pkStart();
-    } else if (room.status === 'finished' && !state.settled) {
+    } else if (room.status === 'finished' || room.status === 'refunded') {
       clearInterval(state.roomWatch);
-      pkResult(room.winner === getDeviceKey(), (room.stake || 0) * 2);
+      const ci = document.getElementById('pkConfirmInfo');
+      if (ci) ci.textContent = room.status === 'refunded'
+        ? '双方未完成一致确认，已退还双方押注。'
+        : '结算完成：' + (room.winner === getDeviceKey() ? '你获胜，奖池已到账。' : '对方获胜，奖池已发放。');
       refreshPoints();
     }
   }, 700);
@@ -2034,10 +2279,13 @@ function pkSubscribe() {
   state.channel.on('broadcast', { event: 'qused' }, ({ payload }) => {
     if (state.role === 'host') state.qUsed.guest = payload.n || 0;
   });
-  state.channel.on('broadcast', { event: 'win' }, ({ payload }) => {
+  state.channel.on('broadcast', { event: 'result' }, ({ payload }) => {
     if (state.role !== 'guest') return;
-    pkResult(payload.winner === 'guest', (state.stake || 0) * 2);
-    refreshPoints();
+    state.pkWinnerDevice = payload.winnerDevice || '';
+    state.running = false;
+    if (state.raf) cancelAnimationFrame(state.raf);
+    stopPKTimers();
+    pkResult(payload.winner === 'guest', (state.stake || 0) * 2, state.pkWinnerDevice, false);
   });
   state.channel.subscribe();
 }
@@ -2154,34 +2402,66 @@ async function pkGameOver(winner) {
   if (state.bcastTimer) clearInterval(state.bcastTimer);
   if (state.pkWatch) clearInterval(state.pkWatch);
   const pot = (state.stake || 0) * 2;
-  // 房主为结算权威：把全部押注发放给胜者，并写入房间状态
-  if (state.role === 'host' && sb && state.room) {
-    const winnerDevice = winner === 'host' ? getDeviceKey() : state.guestDevice;
-    if (winnerDevice) {
-      try { await sb.rpc('pk_settle', { p_code: state.room, p_winner_device: winnerDevice }); }
-      catch (e) { console.warn('PK结算失败', e); }
+  const winnerDevice = winner === 'host' ? getDeviceKey() : state.guestDevice;
+  state.pkWinnerDevice = winnerDevice || '';
+  // 房主只广播结果并提交自己的确认；真正结算必须由双方确认一致，由数据库函数完成
+  if (state.role === 'host') {
+    if (state.channel) state.channel.send({ type: 'broadcast', event: 'result', payload: { winner, winnerDevice } });
+    if (sb && state.room && winnerDevice) {
+      try { await sb.rpc('pk_submit_result', { p_code: state.room, p_device: getDeviceKey(), p_winner_device: winnerDevice }); }
+      catch (e) { console.warn('提交PK结果失败', e); }
     }
-    if (state.channel) state.channel.send({ type: 'broadcast', event: 'win', payload: { winner } });
   }
-  pkResult(winner === state.role, pot);
+  pkResult(winner === state.role, pot, winnerDevice, state.role === 'host');
   refreshPoints();
 }
-function pkResult(win, pot) {
+function pkResult(win, pot, winnerDevice, submitted) {
   if (state.settled) return;
   state.settled = true; state.running = false;
   stopPKTimers();
   Audio8.playSfx(win ? 'win' : 'lose');
   document.getElementById('resultTitle').textContent = win ? '🏆 我方胜利！' : '💀 我方失败';
   document.getElementById('resultScore').textContent = '房间 ' + state.room + ' · 击退 ' + state.kills + ' 只' + (pot ? ' · 奖池 ' + pot + ' 分' : '');
-  document.getElementById('rewardNotice').textContent = win
-    ? (pot ? '赢得全部 ' + pot + ' 积分，已发放到你的账号！' : '恭喜获胜！')
-    : (pot ? '押注 ' + state.stake + ' 分已全部归对手' : '再接再厉，下次赢回来！');
+  document.getElementById('rewardNotice').textContent = '结果需双方确认后结算；若双方确认不一致，将自动退还双方积分。';
+  const ca = document.getElementById('pkConfirmArea'); if (ca) ca.style.display = 'block';
+  const ci = document.getElementById('pkConfirmInfo');
+  if (ci) ci.textContent = submitted
+    ? '已提交我方结果，等待对方确认…'
+    : '对方宣布 ' + (winnerDevice === getDeviceKey() ? '你' : '对方') + ' 获胜，请确认或申诉';
   document.getElementById('resultModal').classList.add('active');
 }
+async function pkSubmitResult(agree) {
+  if (!sb || !state.room) return;
+  const winnerDevice = agree ? (state.pkWinnerDevice || getDeviceKey()) : getDeviceKey();
+  const { data, error } = await sb.rpc('pk_submit_result', {
+    p_code: state.room, p_device: getDeviceKey(), p_winner_device: winnerDevice
+  });
+  if (error) { toast('提交失败：' + error.message, 'warn'); return; }
+  const ci = document.getElementById('pkConfirmInfo');
+  if (ci) ci.textContent = data === 'settled'
+    ? '✅ 双方确认一致，积分已结算！'
+    : data === 'disputed'
+      ? '⚠️ 双方结果不一致，已退还双方积分。'
+      : '已提交，等待对方确认…';
+  document.getElementById('rewardNotice').textContent = '';
+  refreshPoints();
+}
+async function pkRefundRoom() {
+  if (!sb || !state.room) return;
+  const { error } = await sb.rpc('pk_cancel_confirm', { p_code: state.room, p_device: getDeviceKey() });
+  if (error) { toast('退款失败：' + error.message, 'warn'); return; }
+  const ci = document.getElementById('pkConfirmInfo');
+  if (ci) ci.textContent = '已取消对局，双方押注已退还。';
+  document.getElementById('rewardNotice').textContent = '';
+  toast('已退还双方积分');
+  refreshPoints();
+}
 async function pkExit() {
-  if (state.running && state.mode === 'pk' && state.role === 'host') {
-    await pkGameOver('guest'); // 房主中途退出视为僵尸方获胜
-  } else { state.running = false; stopPKTimers(); }
+  if (state.mode === 'pk' && state.room && sb) {
+    try { await sb.rpc('pk_cancel_confirm', { p_code: state.room, p_device: getDeviceKey() }); }
+    catch (e) { console.warn('PK退款取消失败', e); }
+  }
+  state.running = false; stopPKTimers();
   closeModal('resultModal');
   if (state.channel) { try { state.channel.unsubscribe(); } catch (e) {} state.channel = null; }
   backToLevels();
@@ -2189,6 +2469,118 @@ async function pkExit() {
 
 /* ================= 教师端 ================= */
 let ALL_WRONG = [], ALL_FEEDBACK = [], ALL_SHARED = [], ALL_STUDENTS = [], ALL_CHESTS = [], ALL_ATTEMPTS = [], ALL_CONSENTS = [], FILTERED_WRONG = [];
+let ALL_POINTS = [], ALL_GRANTS = [], ALL_NOTICES = [];
+
+/* ---------- 教师端：向指定学生发放积分 ---------- */
+function grantStudentOptions() {
+  const kw = (document.getElementById('grantSearch') ? document.getElementById('grantSearch').value : '').trim().toLowerCase();
+  // 学生名单来自 students 表；用 student_points 补上未在 students 表出现的设备
+  const map = new Map();
+  ALL_STUDENTS.forEach(s => {
+    if (s.device_key) map.set(s.device_key, { device_key: s.device_key, real_name: s.real_name || '', nickname: s.nickname || '', class_name: s.class_name || '' });
+  });
+  ALL_POINTS.forEach(p => {
+    if (p.device_key && !map.has(p.device_key)) map.set(p.device_key, { device_key: p.device_key, real_name: p.real_name || '', nickname: p.nickname || '', class_name: '' });
+  });
+  return Array.from(map.values()).filter(s => !kw || ((s.real_name || '') + (s.nickname || '') + (s.class_name || '')).toLowerCase().indexOf(kw) >= 0);
+}
+function renderGrantSelect() {
+  const sel = document.getElementById('grantStudent'); if (!sel) return;
+  const list = grantStudentOptions();
+  const prev = sel.value;
+  sel.innerHTML = list.map(s => {
+    const pts = (ALL_POINTS.find(p => p.device_key === s.device_key) || {}).points;
+    const label = [s.real_name || s.nickname || '未命名', s.class_name ? '·' + s.class_name : '', '· ' + (pts == null ? 0 : pts) + '分'].join(' ');
+    return `<option value="${escapeHTML(s.device_key)}">${escapeHTML(label)}</option>`;
+  }).join('') || '<option value="">暂无学生数据</option>';
+  if (prev && list.some(s => s.device_key === prev)) sel.value = prev;
+  showGrantBalance();
+}
+function showGrantBalance() {
+  const el = document.getElementById('grantBalance'); if (!el) return;
+  const dev = document.getElementById('grantStudent') ? document.getElementById('grantStudent').value : '';
+  const p = ALL_POINTS.find(x => x.device_key === dev);
+  el.textContent = dev ? ('当前积分：' + (p ? p.points : 0) + ' 分') : '';
+}
+async function teacherGrantPoints() {
+  if (!sb) { toast('需要 Supabase 云端', 'warn'); return; }
+  const dev = document.getElementById('grantStudent').value;
+  const amount = Number(document.getElementById('grantAmount').value);
+  const reason = (document.getElementById('grantReason').value || '').trim() || '教师发放';
+  if (!dev) { toast('请先选择学生', 'warn'); return; }
+  if (!Number.isFinite(amount) || amount === 0) { toast('积分必须是非零数字', 'warn'); return; }
+  if (!window.confirm('确认给该学生 ' + (amount > 0 ? '+' : '') + amount + ' 积分？原因：' + reason)) return;
+  try {
+    const { error } = await sb.rpc('teacher_grant_points', {
+      p_device: dev, p_amount: Math.trunc(amount), p_reason: reason,
+      p_operator: (identity && identity.realName) || '教师'
+    });
+    if (error) throw error;
+    toast('✅ 积分发放成功');
+    loadTeacherData();
+  } catch (e) { toast('发放失败：' + e.message + '（请确认已执行 教师积分与公告.sql）', 'danger'); }
+}
+function renderGrantTable() {
+  const body = document.getElementById('grantBody'); if (!body) return;
+  body.innerHTML = ALL_GRANTS.map(g => {
+    const stu = ALL_STUDENTS.find(s => s.device_key === g.device_key) || {};
+    const amt = Number(g.amount) || 0;
+    return `<tr><td>${escapeHTML((g.created_at || '').slice(0, 16).replace('T', ' '))}</td>
+      <td>${escapeHTML(g.real_name || stu.real_name || '—')}</td><td>${escapeHTML(g.nickname || stu.nickname || '—')}</td>
+      <td>${escapeHTML(g.class_name || stu.class_name || '—')}</td>
+      <td style="color:${amt >= 0 ? '#c2185b' : '#2e7d32'};font-weight:800">${amt > 0 ? '+' : ''}${amt}</td>
+      <td>${escapeHTML(g.reason || '—')}</td><td>${escapeHTML(g.operator || '教师')}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" style="text-align:center;color:#999">暂无发放记录</td></tr>';
+}
+
+/* ---------- 教师端：全体公告 ---------- */
+async function publishNotice() {
+  if (!sb) { toast('需要 Supabase 云端', 'warn'); return; }
+  const title = (document.getElementById('noticeTitle').value || '').trim();
+  const content = (document.getElementById('noticeContent').value || '').trim();
+  const pinned = document.getElementById('noticePinned').checked;
+  if (!title || !content) { toast('请填写公告标题和内容', 'warn'); return; }
+  try {
+    const { error } = await sb.from('announcements').insert({
+      title, content, pinned, author: (identity && identity.realName) || '教师', created_at: new Date().toISOString()
+    });
+    if (error) throw error;
+    document.getElementById('noticeTitle').value = ''; document.getElementById('noticeContent').value = ''; document.getElementById('noticePinned').checked = false;
+    toast('📢 公告已发布，全体玩家进入游戏时可看到');
+    loadTeacherData();
+  } catch (e) { toast('发布失败：' + e.message + '（请确认已执行 教师积分与公告.sql）', 'danger'); }
+}
+async function deleteNotice(id) {
+  if (!sb) return;
+  if (!window.confirm('确认删除这条公告？')) return;
+  try {
+    const { error } = await sb.from('announcements').delete().eq('id', id);
+    if (error) throw error;
+    toast('公告已删除'); loadTeacherData();
+  } catch (e) { toast('删除失败：' + e.message, 'danger'); }
+}
+async function toggleNoticePin(id, cur) {
+  if (!sb) return;
+  try {
+    const { error } = await sb.from('announcements').update({ pinned: !cur }).eq('id', id);
+    if (error) throw error;
+    loadTeacherData();
+  } catch (e) { toast('操作失败：' + e.message, 'danger'); }
+}
+function renderNoticeList() {
+  const el = document.getElementById('noticeList'); if (!el) return;
+  el.innerHTML = ALL_NOTICES.map(n => `<div class="stu-card" style="max-width:760px;margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+      <div><b>${n.pinned ? '📌 ' : ''}${escapeHTML(n.title || '')}</b>
+        <div style="font-size:12px;color:#999;margin-top:4px">${escapeHTML((n.created_at || '').slice(0, 16).replace('T', ' '))} · ${escapeHTML(n.author || '教师')}</div>
+        <div style="margin-top:8px;white-space:pre-wrap">${escapeHTML(n.content || '')}</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+        <button class="btn gray small" onclick="toggleNoticePin(${n.id}, ${!!n.pinned})">${n.pinned ? '取消置顶' : '置顶'}</button>
+        <button class="btn gray small" onclick="deleteNotice(${n.id})">删除</button>
+      </div>
+    </div></div>`).join('') || '<div style="color:#999">暂无公告</div>';
+}
+
 function teacherTab(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
@@ -2196,24 +2588,30 @@ function teacherTab(tab) {
 async function loadTeacherData() {
   if (!sb) { toast('教师端需要 Supabase 云端', 'warn'); return; }
   try {
-    const [w, f, s, st, ch, att, cs] = await Promise.all([
+    const [w, f, s, st, ch, att, cs, pt, gr, nt] = await Promise.all([
       sb.from('wrong_questions').select('*').order('id', { ascending: false }).limit(3000),
       sb.from('feedbacks').select('*').order('id', { ascending: false }).limit(500),
       sb.from('shared_chars').select('*').order('id', { ascending: false }).limit(200),
       sb.from('students').select('*').order('updated_at', { ascending: false }).limit(500),
       sb.from('teacher_chests').select('*').order('id', { ascending: false }).limit(500),
       sb.from('quiz_attempts').select('*').order('id', { ascending: false }).limit(20000),
-      sb.from('privacy_consents').select('*').order('consent_at', { ascending: false }).limit(5000)
+      sb.from('privacy_consents').select('*').order('consent_at', { ascending: false }).limit(5000),
+      sb.from('student_points').select('*').limit(5000).catch(() => ({ data: [], error: null })),
+      sb.from('point_grants').select('*').order('id', { ascending: false }).limit(500).catch(() => ({ data: [], error: null })),
+      sb.from('announcements').select('*').order('id', { ascending: false }).limit(100).catch(() => ({ data: [], error: null }))
     ]);
     ALL_WRONG = w.data || []; ALL_FEEDBACK = f.data || []; ALL_SHARED = s.data || [];
     ALL_STUDENTS = st.data || []; ALL_CHESTS = ch.data || []; ALL_ATTEMPTS = att.data || []; ALL_CONSENTS = cs.data || [];
+    ALL_POINTS = pt.data || []; ALL_GRANTS = gr.data || []; ALL_NOTICES = nt.data || [];
     if (s.error) { ALL_SHARED = []; toast('共享角色表字段未完成初始化，请执行 supabase_setup.sql', 'warn'); }
     if (ch.error) { ALL_CHESTS = []; }
     if (cs.error) { ALL_CONSENTS = []; toast('签署记录表未初始化，请执行 隐私签署记录.sql', 'warn'); }
+    if (gr.error || nt.error) toast('发积分/公告表未初始化，请执行 教师积分与公告.sql', 'warn');
     if (w.error) throw w.error;
     const tags = Array.from(new Set(ALL_WRONG.map(x => x.knowledge).filter(Boolean)));
     document.getElementById('filterTag').innerHTML = '<option value="all">全部</option>' + tags.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     renderWrongTable(); renderRateTable(); renderStudentList(); renderFeedback(); renderAudit(); renderChestPanel(); renderConsentTable();
+    renderGrantSelect(); renderGrantTable(); renderNoticeList();
     toast('教师端数据已加载');
   } catch (e) { console.warn(e); toast('数据加载失败：' + e.message, 'danger'); }
 }
@@ -2387,10 +2785,10 @@ async function syncApprovedChars() {
   LS.set('pvz_shared_plants', SHARED_PLANTS); LS.set('pvz_shared_zombies', SHARED_ZOMBIES);
 }
 // 教师审核：打开改形象弹窗
-let auditCurrent = null, auditPhoto = '';
+let auditCurrent = null, auditPhoto = '', auditCfg = null;
 function openAuditEdit(i) {
   const s = ALL_SHARED[i]; if (!s) return;
-  auditCurrent = s; auditPhoto = s.base64 || '';
+  auditCurrent = s; auditPhoto = s.base64 || ''; auditCfg = s.cfg || null;
   document.getElementById('auditName').value = s.name || '';
   document.getElementById('auditHp').value = s.hp || 200;
   const isZ = s.char_type === 'zombie';
@@ -2401,17 +2799,21 @@ function openAuditEdit(i) {
   if (auditPhoto) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, 64, 64); im.src = auditPhoto; }
   document.getElementById('auditModal').classList.add('active');
 }
-function auditProcessPhoto(input) {
+async function auditProcessPhoto(input) {
   const f = input.files[0]; if (!f) return;
   const fr = new FileReader();
   fr.onload = () => {
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
+      // 与内置角色同一画风：提取主色 → 卡通模板 → 统一渲染器
+      const isZ = auditCurrent && auditCurrent.char_type === 'zombie';
+      auditCfg = photoToCartoonCfg(img, isZ);
+      auditPhoto = await cfgToCanvas(auditCfg, 128);
       const cv = document.getElementById('auditCanvas'), ctx = cv.getContext('2d');
-      const sz = Math.min(img.width, img.height);
       ctx.clearRect(0, 0, 64, 64);
-      ctx.drawImage(img, (img.width - sz) / 2, (img.height - sz) / 2, sz, sz, 0, 0, 64, 64);
-      auditPhoto = cv.toDataURL('image/png');
+      const im = new Image();
+      im.onload = () => ctx.drawImage(im, 0, 0, 64, 64);
+      im.src = auditPhoto;
     };
     img.src = fr.result;
   };
