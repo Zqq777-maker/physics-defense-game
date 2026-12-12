@@ -791,6 +791,7 @@ function reopenPrivacy() {
   const sel = document.querySelector('input[name="privacyChoice"]'); if (sel) sel.checked = false;
   document.getElementById('privacyModal').classList.add('active');
 }
+function isTeacherMode() { return location.search.indexOf('teacher') >= 0; }
 function enterAfterPrivacy() {
   if (identity) {
     document.getElementById('uiName').textContent = '👤 ' + identity.nickname;
@@ -799,7 +800,6 @@ function enterAfterPrivacy() {
   } else {
     showScreen('loginScreen');
   }
-  if (location.search.indexOf('teacher') >= 0) { showScreen('teacher'); loadTeacherData(); }
 }
 
 function showScreen(id) {
@@ -2676,8 +2676,14 @@ function downloadReview(i) {
 /* ================= 启动 ================= */
 window.onload = async function () {
   renderLevelUI();
-  const needChoice = maybeShowPrivacy();   // 首次进入：弹出隐私声明，选择前不进入游戏
-  if (!needChoice) enterAfterPrivacy();
+  // 教师端：直接进入控制台，不弹面向学生的隐私声明
+  if (isTeacherMode()) {
+    document.getElementById('privacyModal').classList.remove('active');
+    showScreen('teacher'); loadTeacherData();
+  } else {
+    const needChoice = maybeShowPrivacy();   // 首次进入：弹出隐私声明，选择前不进入游戏
+    if (!needChoice) enterAfterPrivacy();
+  }
   const bgm = await loadBgmDB();
   if (bgm) window.__customBgm = bgm;
   startMusic(); updateMusicButton();
