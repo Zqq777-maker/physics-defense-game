@@ -560,8 +560,8 @@ const QUESTIONS_BY_LEVEL = Object.fromEntries(ALL_LEVEL_QUESTIONS.map((a, i) => 
 const ALL_QUESTIONS = [].concat(...ALL_LEVEL_QUESTIONS);
 const IMG_BASE64 = {};
 /* ================= 基础配置 ================= */
-const SB_URL = 'https://jmkgxhwfqichopikbzri.supabase.co';
-const SB_KEY = 'sb_publishable_cPyG8ftxmfa073RS5YNt2Q_JfnHE3tG';
+const SB_URL = 'https://kfugggbbbdreycoupyuw.supabase.co';
+const SB_KEY = 'sb_publishable_u69rP0h--O60G9OoqXREfA_fUhyZtc4';
 let sb = null;
 try { if (window.supabase && SB_URL.startsWith('http')) sb = window.supabase.createClient(SB_URL, SB_KEY); } catch (e) { console.warn('Supabase 初始化失败', e); }
 
@@ -1279,11 +1279,21 @@ function toggleLeaderboard() {
   if (!nowHidden) loadLeaderboard();
 }
 
-/* 探案模式：本地 探案实验室 页面（不再依赖外部链接） */
+/* 探案模式：本地 探案实验室 页面（不再依赖外部链接）
+   兼容两种部署布局：① 放在子文件夹 探案实验室/xxx.html；② 平铺到仓库根目录 xxx.html。
+   GitHub Pages 上若把文件夹内容平铺上传，子目录路径会 404，这里自动探测并回退。 */
 const DETECTIVE_GAMES = {
-  1: { title: '第一关 · 雨夜斑马线', url: '探案实验室/rainy.html' },
-  2: { title: '第二关 · 牛顿电梯·死亡自由落体', url: '探案实验室/newton.html' }
+  1: { title: '第一关 · 雨夜斑马线', url: '探案实验室/rainy.html', file: 'rainy.html' },
+  2: { title: '第二关 · 牛顿电梯·死亡自由落体', url: '探案实验室/newton.html', file: 'newton.html' }
 };
+async function resolveDetectiveUrl(g) {
+  // 本地 file:// 打开时 fetch 不可用，源码本身就是文件夹结构，直接用文件夹路径
+  if (location.protocol !== 'file:') {
+    try { if ((await fetch(g.url, { cache: 'no-store' })).ok) return g.url; } catch (e) {}
+    try { if ((await fetch(g.file, { cache: 'no-store' })).ok) return g.file; } catch (e) {}
+  }
+  return g.url;
+}
 let currentDetective = 0;
 let detectiveChecked = false;
 function getDetectiveRank() { return Number(LS.get('pvz_detective_rank', 0)) || 0; }
@@ -1298,12 +1308,15 @@ function toggleDetectiveFullscreen() {
   f.classList.toggle('fullscreen', on);
   document.body.classList.toggle('detective-fs', on);
 }
-function openDetective(n) {
+async function openDetective(n) {
   const g = DETECTIVE_GAMES[n]; if (!g) return;
   currentDetective = n; detectiveChecked = false;
   document.getElementById('detectiveTitle').textContent = '🕵️ ' + g.title;
-  document.getElementById('detectiveFrame').src = g.url;
   document.getElementById('detectiveModal').classList.add('active');
+  const frame = document.getElementById('detectiveFrame');
+  frame.src = 'about:blank';
+  const url = await resolveDetectiveUrl(g);   // 自动适配 文件夹 / 根目录平铺 两种部署
+  frame.src = url;
   // 双保险：同源页面可直接读 iframe DOM 判断通关（外部链接被浏览器拦截时仍可靠）
   setTimeout(() => { startDetectiveProbe(n); }, 900);
 }
