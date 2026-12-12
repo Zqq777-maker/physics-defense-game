@@ -26,6 +26,9 @@ button{font-family:inherit;}
 /* ---------- 通用屏幕 ---------- */
 .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:100;padding:18px;background:linear-gradient(160deg,rgba(18,42,12,.94),rgba(8,22,8,.96));backdrop-filter:blur(5px);}
 .screen.active{display:flex;animation:fadeIn .3s ease;}
+/* 教师端直达双保险：只要 body 带 teacher-mode，立即隐藏学生页与隐私弹窗、显示教师控制台（不受主脚本时序影响） */
+body.teacher-mode #loginScreen,body.teacher-mode #levelScreen,body.teacher-mode #challengeScreen,body.teacher-mode #detectiveScreen,body.teacher-mode #pkScreen,body.teacher-mode #privacyModal,body.teacher-mode #gameScreen{display:none!important;}
+body.teacher-mode #teacherScreen{display:flex!important;}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .wood-card{background:linear-gradient(165deg,#8d6e4e,#5d4037 70%,#4e3420);border:5px solid var(--gold);border-radius:26px;padding:30px 28px;width:min(92vw,480px);box-shadow:0 22px 55px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.16);text-align:center;max-height:92vh;overflow-y:auto;}
 .wood-card h1,.wood-card h2{margin:0 0 18px;color:var(--gold);text-shadow:2px 2px 0 var(--wood-dark);letter-spacing:1px;}
@@ -234,6 +237,17 @@ body.detective-fs .detective-fs-bar{display:block}
 </style>
 </head>
 <body>
+<script>
+/* 教师端直达第一道保险：网址含 teacher 时立即给 body 打标记，配合上方 CSS 强制进入教师控制台，
+   不依赖后续主脚本、隐私声明或登录流程；学生端不受任何影响。 */
+(function(){
+  try {
+    if (location.search.indexOf('teacher') >= 0 || location.hash.indexOf('teacher') >= 0) {
+      document.body.classList.add('teacher-mode');
+    }
+  } catch (e) {}
+})();
+</script>
 <div id="toast"></div>
 
 <!-- 隐私声明（首次进入强制阅读并选择） -->
@@ -871,8 +885,21 @@ async function refreshPoints() {
   if (!sb || !identity) return myPoints;
   try {
     const { data, error } = await sb.rpc('points_get', { p_device: getDeviceKey() });
-    // 取云端与本机的较大值：避免某次云端写入失败后本机已到账的积分被读回覆盖
-    if (!error && typeof data === 'number') { myPoints = Math.max(myPoints, data); LS.set('pvz_points', myPoints); }
+    if (!error && typeof data === 'number') {
+      if (data > myPoints) {
+        // 云端更高：拉回本机（换设备/清缓存后恢复积分）
+        myPoints = data; LS.set('pvz_points', myPoints);
+      } else if (myPoints > data) {
+        // 本机更高：早期版本未同步上云端的积分补登，保证排行榜读到真实积分。
+        // points_sync 取“较大值”语义，重复调用也不会累加，幂等安全。
+        try {
+          await sb.rpc('points_sync', {
+            p_device: getDeviceKey(), p_points: myPoints,
+            p_nick: identity.nickname, p_real: identity.realName, p_class: identity.className
+          });
+        } catch (e2) { console.warn('积分补登失败', e2); }
+      }
+    }
   } catch (e) { console.warn('积分读取失败（使用本机记录）', e); }
   updatePointsUI(); return myPoints;
 }
@@ -1533,14 +1560,25 @@ async function submitScoreToCloud() {
 }
 async function loadLeaderboard() {
   if (!sb) return;
+  const render = (data) => {
+    document.getElementById('leaderboard').innerHTML = (data || []).slice(0, 12).map((r, i) => {
+      const me = identity && (r.name === identity.nickname || r.name === identity.realName);
+      return `<li class="${me ? 'me' : ''}"><span>${i + 1}. ${me ? '🌟 ' : ''}${escapeHTML(r.name)}</span><b>${r.score} 分</b></li>`;
+    }).join('') || '<li style="opacity:.6;text-align:center">还没有成绩，快去挑战吧！</li>';
+  };
+  // 首选：学习积分榜（真实积分 student_points）
+  try {
+    const { data, error } = await sb.rpc('get_top_points');
+    if (error) throw error;
+    render(data);
+    return;
+  } catch (e) { /* 函数未建好则回退旧榜 */ }
+  // 回退：旧的游戏得分榜（防止函数尚未部署时排行榜空白）
   try {
     const { data, error } = await sb.rpc('get_top_scores');
     if (error) throw error;
-    document.getElementById('leaderboard').innerHTML = (data || []).slice(0, 12).map((r, i) => {
-      const me = identity && r.name === identity.nickname;
-      return `<li class="${me ? 'me' : ''}"><span>${i + 1}. ${me ? '🌟 ' : ''}${escapeHTML(r.name)}</span><b>${r.score} 分</b></li>`;
-    }).join('') || '<li style="opacity:.6;text-align:center">还没有成绩，快去挑战吧！</li>';
-  } catch (e) { document.getElementById('leaderboard').innerHTML = '<li style="opacity:.6;text-align:center">排行榜暂不可用</li>'; }
+    render(data);
+  } catch (e2) { document.getElementById('leaderboard').innerHTML = '<li style="opacity:.6;text-align:center">排行榜暂不可用</li>'; }
 }
 function escapeHTML(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
