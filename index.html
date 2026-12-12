@@ -48,6 +48,15 @@ button{font-family:inherit;}
 .mode-card:hover{transform:translateY(-4px);border-color:var(--gold);}
 .mode-card .ic{font-size:36px;line-height:1.2}.mode-card .tt{font-weight:900;font-size:15px;margin-top:6px;color:#4e3420}.mode-card .ds{font-size:11px;color:#8d7f6a;margin-top:4px;}
 .mode-card.full{grid-column:1/-1;}
+/* PK 房间等待视图：双方在线状态 */
+.pk-status-row{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0;}
+.pk-status-row-mid{font-weight:900;color:#ffd54f;font-size:16px;opacity:.8;}
+.pk-status-card{flex:1;max-width:170px;background:rgba(255,255,255,.1);border:2px solid rgba(255,213,79,.5);border-radius:14px;padding:12px 6px;}
+.pk-st-title{font-size:12px;color:#ffe0a0;opacity:.85;}
+.pk-st-val{font-weight:900;font-size:15px;color:#fff;margin:5px 0;min-height:20px;}
+.pk-st-on{font-size:13px;font-weight:800;}
+.pk-status-card.off .pk-st-on{color:#ff8a80;}
+.pk-status-card.on .pk-st-on{color:#9ccc65;}
 
 /* ---------- 游戏主界面 ---------- */
 #gameScreen{display:none;width:100%;max-width:1080px;padding:12px;flex-direction:column;gap:11px;min-height:100vh;margin:0 auto;}
@@ -85,6 +94,9 @@ button{font-family:inherit;}
 .zombie{animation:zombieWalk 1.5s ease-in-out infinite;z-index:10;}
 .zombie.slowed{filter:drop-shadow(0 0 7px #4fc3f7) hue-rotate(18deg)}
 .zombie.stunned{animation:stunShake .25s linear infinite;filter:grayscale(.45)}
+/* 眩晕蘑菇：被吃掉后僵尸原地停留 10 秒并变成紫色 */
+.zombie.mushroom-stun{animation:mushroomDizzy .5s ease-in-out infinite;filter:sepia(1) hue-rotate(255deg) saturate(2.6) brightness(.95) !important;}
+@keyframes mushroomDizzy{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
 .plant.attacking svg{animation:attackPop .32s ease-out;}
 .zombie.hit svg{animation:hitFlash .3s ease-out;}
 .bullet{font-size:17px;z-index:12;filter:drop-shadow(0 0 5px rgba(255,255,255,.7));width:20px;height:20px;}
@@ -191,6 +203,17 @@ button{font-family:inherit;}
 
 /* 弹窗右上角关闭按钮 */
 .modal-card{position:relative}
+/* 隐私声明弹窗 */
+.privacy-card{max-width:760px;text-align:left}
+.privacy-card h2{text-align:center}
+.privacy-note{background:rgba(255,193,7,.16);border-left:4px solid var(--gold-deep);padding:9px 12px;border-radius:8px;font-size:13px;color:#5d4037;margin-bottom:10px;line-height:1.6}
+.privacy-body{max-height:52vh;overflow-y:auto;background:#fffdf7;border:2px solid var(--wood-light);border-radius:12px;padding:6px 16px;font-size:13.5px;line-height:1.85;color:#4e3420;-webkit-overflow-scrolling:touch}
+.privacy-body p{margin:7px 0}
+.privacy-body b{color:#8d4a16}
+.privacy-choice{display:flex;flex-direction:column;gap:8px;margin:14px 2px 8px}
+.privacy-choice label{display:flex;align-items:center;gap:10px;padding:11px 14px;border:2px solid var(--wood-light);border-radius:12px;background:#fff8ec;font-weight:700;font-size:14px;color:#5d4037;cursor:pointer;transition:.15s}
+.privacy-choice label:has(input:checked){border-color:var(--gold-deep);box-shadow:0 0 0 3px rgba(255,193,7,.35);background:#fff3d6}
+.privacy-choice input{width:18px;height:18px;accent-color:#f9a825;cursor:pointer;flex:none}
 .modal-close{position:absolute;top:9px;right:11px;z-index:5;width:32px;height:32px;border:none;border-radius:50%;background:rgba(0,0,0,.14);color:#5d4037;font-size:20px;font-weight:900;line-height:30px;cursor:pointer;transition:.15s;padding:0}
 .modal-close:hover{background:var(--red);color:#fff;transform:rotate(90deg)}
 .blindbox-close{position:fixed;top:18px;right:20px;z-index:5;width:40px;height:40px;border:none;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:24px;font-weight:900;cursor:pointer}
@@ -212,6 +235,90 @@ body.detective-fs .detective-fs-bar{display:block}
 </head>
 <body>
 <div id="toast"></div>
+
+<!-- 隐私声明（首次进入强制阅读并选择） -->
+<div class="modal" id="privacyModal">
+  <div class="modal-card wide privacy-card">
+    <h2>📋 隐私声明与知情同意</h2>
+    <div class="privacy-note">请认真阅读以下条款，并在文末作出选择。<b>须选择“同意”方可进入游戏</b>；选择“不同意”将无法进入。</div>
+    <div class="privacy-body">
+<p><b>第一条　定义</b></p>
+<p>“本游戏”：指物理防御战及其配套页面、接口和后台系统。</p>
+<p>“错题数据”：指学生在游戏答题过程中产生的题目编号、知识点标签、作答正误、作答时长、错误选项/错因标签、关卡/模式、作答时间戳、研究编号等与学习分析相关的数据。</p>
+<p>“可识别个人信息”：指姓名、学号、学校、班级、联系方式等能够单独或与其他信息结合识别特定个人的信息。</p>
+<p>“匿名化/去标识化”：指通过编码替代、聚合统计、删除直接标识符等方式，使数据无法识别特定个人，或使数据控制者无法通过合理手段重新识别特定个人。</p>
+<p>“学术发表”：指学位论文、期刊论文、会议论文/报告、研究报告、教学研究成果展示等学术用途。</p>
+<p><b>第二条　数据控制者与联系方式</b></p>
+<p>本协议项下个人信息的处理者（项目负责人）为张琪琪。</p>
+<p>联系人：张琪琪；电话：15937387185。</p>
+<p>如对数据处理有疑问、投诉或行使权利，可通过上述联系方式联系。对处理结果有异议的，可向【学校数据保护负责人/伦理委员会/监管机构】投诉。</p>
+<p><b>第三条　收集目的与使用边界</b></p>
+<p>本游戏收集错题数据仅用于本协议列明的以下目的：</p>
+<p>教学分析与学习反馈：分析学生知识点掌握情况、错题分布、错误类型和作答表现，形成学习反馈和教学改进建议。</p>
+<p>学术研究：完成研究报告，并用于学位论文、期刊论文、会议报告等学术发表。</p>
+<p>系统安全与质量保障：在最小必要范围内保留设备日志，用于保障系统安全、排查故障和防止滥用。</p>
+<p>数据不会用于：商业用途；学生成绩评价、排名或纪律处理；与上述目的无关的二次研究（除非另行取得同意）；向商业机构出售或提供数据。</p>
+<p><b>第四条　收集的数据范围与最小化原则</b></p>
+<p>本游戏遵循数据最小化原则，仅收集与教学分析和学术研究直接相关的数据。典型数据包括：</p>
+<p>题目与知识点数据：示例字段包括题目ID、知识点标签、关卡；用于分析错题分布。</p>
+<p>作答结果数据：示例字段包括正误、错误选项、错因标签；用于分析错误类型。</p>
+<p>作答行为数据：示例字段包括作答时长、作答时间戳；用于分析作答表现。</p>
+<p>模式与场景数据：示例字段包括闯关/PK模式、关卡编号；用于区分数据来源。</p>
+<p>研究编号数据：示例字段为匿名研究编号；用于替代姓名/学号关联。</p>
+<p>账号映射数据（如需要）：示例字段包括姓名/学号与编码表；仅保存在单独加密编码表中，不与错题数据直接关联。</p>
+<p>本游戏不收集通讯录、精确位置、照片、生物识别、身份证号等与本研究无关的信息。设备日志仅保留保障系统安全所必需的最小字段。</p>
+<p><b>第五条　使用方式与学术发表规则</b></p>
+<p>数据用于统计分析和研究报告撰写。</p>
+<p>学术发表时仅报告汇总统计、匿名化图表、不可识别个人的错题类型示例。</p>
+<p>不公开原始可识别数据集；不出现姓名、学号、学校、班级、联系方式等可识别信息。</p>
+<p>小样本班级或小组采用聚合阈值（如每组 n≥5）展示结果，避免通过组合信息反推个人。</p>
+<p>如期刊或会议要求数据共享，仅共享去标识化、聚合后的数据，不共享可识别个人的原始数据。</p>
+<p>发表材料中如涉及学生原话、作品或图片，应另行取得相应授权并进行匿名化处理。</p>
+<p><b>第六条　存储地点、安全措施与保存期限</b></p>
+<p>存储地点：数据存储于 Supabase 数据库，服务器所在地为中国。使用云服务时，数据控制者将按适用法律采取合同、安全评估和其他必要措施。</p>
+<p>安全措施：包括但不限于研究编号替代、姓名/学号与错题数据分离存储、数据库访问权限分级、最小授权、传输加密、访问日志、账号安全管理和定期安全检查。</p>
+<p>保存期限：数据保存【研究结束后7年/法规要求期限】。到期后，按流程删除或匿名化销毁；法律法规另有要求的，按法律要求处理。</p>
+<p>数据泄露：如发生或可能发生数据泄露，数据控制者将按适用法律和学校制度进行评估、通知和处置。</p>
+<p><b>第七条　共享与披露</b></p>
+<p>除以下情形外，数据控制者不会共享错题数据：</p>
+<p>云服务商/技术服务商：仅作为处理者，在提供存储、计算和安全服务所必需的范围内处理数据，并受合同约束。</p>
+<p>伦理审查、学术期刊审稿：仅提供匿名化、聚合化材料。</p>
+<p>法律要求：依据法律法规、司法机关或监管机构要求进行披露。</p>
+<p>另行取得同意：超出本协议范围的其他共享，将另行取得学生和/或监护人同意。</p>
+<p>数据控制者不会向商业机构出售或提供错题数据。</p>
+<p><b>第八条　学生及监护人的权利</b></p>
+<p>学生及监护人有权：</p>
+<p>查询：了解收集了哪些数据及使用情况。</p>
+<p>更正：要求更正不准确的数据。</p>
+<p>撤回同意：随时撤回同意；撤回后不再继续收集新数据。</p>
+<p>删除：要求删除未分析或可删除的数据。</p>
+<p>限制处理：在特定情形下要求限制处理。</p>
+<p>投诉：向【学校数据保护负责人/伦理委员会/监管机构】投诉。</p>
+<p>撤回同意或要求删除的，不影响撤回前已完成的匿名化聚合分析结果；已发表的匿名化汇总结果因无法识别个人，通常无法撤回。行使权利请联系：张琪琪，电话 15937387185。</p>
+<p><b>第九条　自愿参与、拒绝与退出</b></p>
+<p>参与本研究完全自愿。学生或监护人拒绝参与、或随时退出，不影响学生成绩、评价和正常学习。学生可选择仅本地游玩、不传输研究数据。退出后可要求删除未分析数据；已完成的匿名化聚合分析结果无法撤回。</p>
+<p><b>第十条　风险与收益</b></p>
+<p>风险：主要为隐私泄露风险。数据控制者已采取研究编号替代、权限控制、加密、聚合阈值等措施将风险降至最低。</p>
+<p>收益：学生可获得学习反馈；教学团队可改进教学；研究可支持教学研究成果的学术发表。本研究不提供直接经济报酬。</p>
+<p><b>第十一条　未成年人保护</b></p>
+<p>未成年学生参与本研究，原则上需取得学生本人知情同意（assent）和监护人同意。</p>
+<p>14 岁以下或适用法律规定的更低年龄未成年人，需取得监护人单独同意；如当地法律有更高要求，从其规定。</p>
+<p>研究者应以未成年人能够理解的语言说明研究目的、数据范围、发表方式和退出权利。</p>
+<p>游戏内提供“不同意仍可玩但不传输研究数据”的选项。</p>
+<p><b>第十二条　同意声明</b></p>
+<p>请阅读以下说明并选择：</p>
+<p>选择“同意”即表示： 我已阅读并理解本隐私协议，同意收集上述错题与作答数据用于教学分析和学术研究；同意以匿名化、汇总形式在学术报告、论文、会议中发表结果；同意数据存储在云服务中，并了解可能涉及跨境传输及相应保护措施。未成年人由监护人一并确认。</p>
+<p><b>请选择：</b></p>
+<p>□ 同意　　□ 不同意</p>
+    </div>
+    <div class="privacy-choice">
+      <label><input type="radio" name="privacyChoice" value="yes"> 同意</label>
+      <label><input type="radio" name="privacyChoice" value="no"> 不同意</label>
+    </div>
+    <button class="btn" onclick="submitPrivacy()">确认选择并继续</button>
+    <div class="tip">须选择“同意”才能进入游戏。选择“不同意”将无法进入。</div>
+  </div>
+</div>
 
 <!-- 登录 -->
 <div class="screen active" id="loginScreen">
@@ -275,14 +382,35 @@ body.detective-fs .detective-fs-bar{display:block}
   <div class="wood-card">
     <h2>⚔️ 双人对战大厅</h2>
     <div class="tip" style="color:#ffe0a0;margin-bottom:10px">我的积分：<b id="pkMyPoints">0</b> 分 · 双方各有 30 轮答题机会</div>
-    <div class="field"><label>① 创建房间 · 赌注积分（0 表示不赌）</label><input id="pkHostBet" type="number" min="0" step="1" value="0" placeholder="输入你愿意押上的积分"></div>
-    <button class="btn pink" onclick="pkCreate()">创建房间（植物方）</button>
-    <div id="pkWait" class="tip" style="color:#fff;margin-top:8px;display:none"></div>
-    <div class="tip" style="margin:14px 0 8px">— 或者输入房间号加入（僵尸方）—</div>
-    <div class="field"><input id="pkCode" placeholder="4位房间号" maxlength="4" style="text-align:center;font-size:20px;letter-spacing:6px"></div>
-    <div class="tip" id="pkJoinBetTip" style="margin:6px 0;color:#c2185b;font-weight:700">赌注由房主设定、双方一致；输入房间号加入时会自动显示。</div>
-    <button class="btn blue" onclick="pkJoin()">加入房间</button>
-    <button class="btn gray small" onclick="showScreen('levelScreen')">返回</button>
+
+    <!-- 大厅：两个选项 -->
+    <div id="pkLobby">
+      <div class="field"><label>① 创建房间 · 赌注积分（0 表示不赌）</label><input id="pkHostBet" type="number" min="0" step="1" value="0" placeholder="输入你愿意押上的积分"></div>
+      <button class="btn pink" onclick="pkCreate()">创建房间（植物方）</button>
+      <div id="pkWait" class="tip" style="color:#fff;margin-top:8px;display:none"></div>
+      <div class="tip" style="margin:14px 0 8px">— 或者输入房间号加入（僵尸方）—</div>
+      <div class="field"><input id="pkCode" placeholder="4位房间号" maxlength="4" style="text-align:center;font-size:20px;letter-spacing:6px"></div>
+      <div class="tip" id="pkJoinBetTip" style="margin:6px 0;color:#c2185b;font-weight:700">赌注由房主设定、双方一致；输入房间号加入时会自动显示。</div>
+      <button class="btn blue" onclick="pkJoin()">加入房间</button>
+      <button class="btn gray small" onclick="pkLeaveToMenu()">返回</button>
+    </div>
+
+    <!-- 房间等待视图 -->
+    <div id="pkRoomView" style="display:none">
+      <div style="text-align:center;margin:8px 0 14px">
+        <div style="font-size:14px;color:#ffe0a0">房间号（发给同学加入）</div>
+        <div id="pkRoomCodeBig" style="font-size:40px;font-weight:900;color:#ffd54f;letter-spacing:10px;margin:6px 0">0000</div>
+        <div class="tip" id="pkRoomBetTip" style="color:#c2185b;font-weight:700"></div>
+      </div>
+      <div class="pk-status-row">
+        <div class="pk-status-card" id="pkSelfCard"><div class="pk-st-title">我方</div><div class="pk-st-val" id="pkSelfRole">—</div><div class="pk-st-on" id="pkSelfOn">🟢 在线</div></div>
+        <div class="pk-status-row-mid">VS</div>
+        <div class="pk-status-card" id="pkOtherCard"><div class="pk-st-title">对方</div><div class="pk-st-val" id="pkOtherRole">等待加入…</div><div class="pk-st-on" id="pkOtherOn">🔴 离线</div></div>
+      </div>
+      <div class="tip" id="pkRoomStatus" style="text-align:center;margin:14px 0;color:#ffe0a0"></div>
+      <button class="btn pink" id="pkBeginBtn" style="display:none;width:100%;font-size:18px" onclick="pkBeginBattle()">✅ 开始答题</button>
+      <button class="btn gray small" onclick="pkLeaveToMenu()" style="margin-top:10px;width:100%">退出房间</button>
+    </div>
   </div>
 </div>
 
@@ -570,6 +698,17 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('本机存储空间不足'); } }
 };
 
+/* ===== 隐私同意 / 研究数据开关 =====
+   只有明确选择“同意”后才向云端传输任何学习研究数据；
+   选择“不同意”仍可完整游玩（闯关/答题/本地积分/本地图鉴），只是一律不上传。 */
+function privacyChoice() { return LS.get('pvz_privacy_consent', ''); }        // '' | 'yes' | 'no'
+function researchAllowed() { return privacyChoice() === 'yes'; }             // 是否允许传输研究数据
+// 统一的云端写入守卫：返回 true 表示允许传输；不传输时可在控制台看到提示
+function canTransmit(tag) {
+  if (!researchAllowed()) { if (tag) console.info('[隐私] 未同意，已跳过上传：' + tag); return false; }
+  return true;
+}
+
 let toastTimer = null;
 function toast(msg, type) {
   const el = document.getElementById('toast');
@@ -577,6 +716,57 @@ function toast(msg, type) {
   el.style.background = type === 'danger' ? 'rgba(160,30,30,.95)' : (type === 'warn' ? 'rgba(170,110,20,.95)' : 'rgba(28,24,20,.94)');
   el.style.display = 'block'; el.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.style.display = 'none', 300); }, 2600);
+}
+
+/* ===== 隐私声明交互：必须选择“同意”才能进入游戏 ===== */
+function maybeShowPrivacy() {
+  if (privacyChoice() === 'yes') return false;    // 已同意，直接进入
+  document.getElementById('privacyModal').classList.add('active');  // 未同意：强制弹出
+  return true;
+}
+function submitPrivacy() {
+  const picked = document.querySelector('input[name="privacyChoice"]:checked');
+  if (!picked) { toast('请先选择“同意”或“不同意”', 'warn'); return; }
+  if (picked.value !== 'yes') {
+    // 不同意：关闭弹窗，禁止进入游戏
+    document.getElementById('privacyModal').classList.remove('active');
+    showPrivacyDenied();
+    return;
+  }
+  LS.set('pvz_privacy_consent', 'yes');
+  document.getElementById('privacyModal').classList.remove('active');
+  toast('已同意，欢迎进入游戏！');
+  enterAfterPrivacy();
+}
+// 不同意时的提示页：说明无法进入，并提供“重新选择”入口
+function showPrivacyDenied() {
+  let box = document.getElementById('privacyDenied');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'privacyDenied';
+    box.style.cssText = 'position:fixed;inset:0;z-index:300;background:rgba(10,20,8,.9);display:flex;align-items:center;justify-content:center;padding:18px';
+    box.innerHTML = '<div class="wood-card" style="text-align:center">' +
+      '<h1>⛔ 未能进入</h1>' +
+      '<p style="color:#ffe0a0;font-size:15px;line-height:1.8">你选择了“不同意”隐私声明。<br>本游戏须同意隐私声明后方可进入，感谢你的理解。</p>' +
+      '<button class="btn" onclick="reopenPrivacy()">重新选择</button></div>';
+    document.body.appendChild(box);
+  }
+  box.style.display = 'flex';
+}
+function reopenPrivacy() {
+  const box = document.getElementById('privacyDenied'); if (box) box.style.display = 'none';
+  const sel = document.querySelector('input[name="privacyChoice"]'); if (sel) sel.checked = false;
+  document.getElementById('privacyModal').classList.add('active');
+}
+function enterAfterPrivacy() {
+  if (identity) {
+    document.getElementById('uiName').textContent = '👤 ' + identity.nickname;
+    showScreen('levelScreen');
+    if (researchAllowed()) { saveIdentityToCloud(); syncChestsFromCloud(); syncApprovedChars(); }
+  } else {
+    showScreen('loginScreen');
+  }
+  if (location.search.indexOf('teacher') >= 0) { showScreen('teacher'); loadTeacherData(); }
 }
 
 function showScreen(id) {
@@ -600,7 +790,7 @@ function renderLevelUI() {
   });
 }
 function closeModal(id) { document.getElementById(id).classList.remove('active'); }
-function openPKMenu() { showScreen('pkScreen'); refreshPointsUI(); }
+function openPKMenu() { showScreen('pkScreen'); leaveRoomView(); refreshPointsUI(); }
 
 /* ================= 身份：真实姓名 + 昵称 ================= */
 let identity = LS.get('pvz_identity', null);
@@ -613,13 +803,14 @@ function login() {
   identity = { realName: real, nickname: nick, className: cls };
   LS.set('pvz_identity', identity);
   document.getElementById('uiName').textContent = '👤 ' + nick;
-  saveIdentityToCloud(); refreshPoints(); syncChestsFromCloud();
+  if (researchAllowed()) { saveIdentityToCloud(); refreshPoints(); syncChestsFromCloud(); }
+  else { myPoints = Number(LS.get('pvz_points', 0)) || 0; updatePointsUI(); }
   showScreen('levelScreen');
   toast('欢迎回来，' + nick + '！');
 }
 function resetIdentity() { localStorage.removeItem('pvz_identity'); identity = null; showScreen('loginScreen'); }
 async function saveIdentityToCloud() {
-  if (!sb || !identity) return;
+  if (!sb || !identity || !canTransmit('身份信息')) return;
   try {
     await sb.from('students').upsert({
       device_key: getDeviceKey(), real_name: identity.realName, nickname: identity.nickname,
@@ -770,10 +961,10 @@ const PLANT_DEFS = {
   cornpult: { key: 'cornpult', name: '玉米投手', hp: 280, dmg: 35, atk: 2.8, cost: 0, desc: '大眼睛的绿色投手抱着玉米棒，投出的玉米粒能砸伤一片僵尸。荷叶领子是它的标志性装扮。', cfg: { shape: 'frog', main: '#81c784', dark: '#388e3c', light: '#c8e6c9', hat: 'none', acc: 'corn', face: 'happy' } },
   snowpea: { key: 'snowpea', name: '冰霜射手', hp: 300, dmg: 18, atk: 1.5, slow: true, cost: 0, desc: '蓝色的小龙吐出冰镇豌豆，被击中的僵尸会减速。头顶的冰晶闪闪发亮。', cfg: { shape: 'dragon', main: '#81d4fa', dark: '#0288d1', light: '#e1f5fe', hat: 'sprout', acc: 'ice', face: 'happy' } },
   repeater: { key: 'repeater', name: '双发射手', hp: 320, dmg: 22, atk: 1.6, cost: 0, desc: '扎着双丸子头、系着红绫的小战士，双手双管齐发，活力满满。', cfg: { shape: 'nezha', main: '#ffb74d', dark: '#ef6c00', light: '#ffe0b2', hat: 'ribbon', acc: 'repeat', face: 'angry', ribbon: true } },
-  wallnut: { key: 'wallnut', name: '坚果墙', hp: 900, dmg: 0, atk: 0, defensive: true, cost: 0, desc: '防御型植物（名字含「坚果」）。坚硬的坚果壳能扛住僵尸连续 10 次攻击，每次被啃都会掉血，撑满 10 次后才会碎裂消失，为后排争取时间。', cfg: { shape: 'nezha', main: '#a1887f', dark: '#6d4c41', light: '#d7ccc8', hat: 'ribbon', acc: 'nut', face: 'angry', ribbon: true } },
+  wallnut: { key: 'wallnut', name: '坚果墙', hp: 900, dmg: 0, atk: 0, defensive: true, cost: 0, desc: '防御型植物。头顶显示血条，受到僵尸攻击会掉血，扛住 10 次攻击后血量归零、碎裂消失，为后排争取时间。', cfg: { shape: 'nezha', main: '#a1887f', dark: '#6d4c41', light: '#d7ccc8', hat: 'ribbon', acc: 'nut', face: 'angry', ribbon: true } },
   cannon: { key: 'cannon', name: '加农炮', hp: 360, dmg: 85, atk: 4.5, cost: 0, desc: '胖乎乎的黄色小龙推着一门大炮，一炮就能轰退整排僵尸，攻击间隔较长。', cfg: { shape: 'dragon', main: '#ffcc80', dark: '#ef6c00', light: '#ffe0b2', hat: 'sprout', acc: 'cannon', face: 'angry' } },
-  potatomine: { key: 'potatomine', name: '土豆地雷', hp: 200, dmg: 320, atk: 0, cost: 0, desc: '埋在土里的土豆，红灯一闪一闪。僵尸踩上去就会引爆，一次性消灭周围敌人。', cfg: { shape: 'frog', main: '#a1887f', dark: '#5d4037', light: '#d7ccc8', hat: 'none', acc: 'mine', face: 'happy' } },
-  stunshroom: { key: 'stunshroom', name: '眩晕蘑菇', hp: 240, dmg: 0, atk: 6, stun: true, cost: 0, desc: '紫色蘑菇伞下藏着打瞌睡的小战士，喷出的孢子能让整行僵尸暂时眩晕。', cfg: { shape: 'nezha', main: '#ce93d8', dark: '#8e24aa', light: '#f3e5f5', hat: 'ribbon', acc: 'shroom', face: 'sad', ribbon: true } }
+  potatomine: { key: 'potatomine', name: '土豆地雷', hp: 200, dmg: 100, atk: 0, cost: 0, desc: '埋在土里的土豆，红灯一闪一闪。僵尸靠近即引爆，对正前方一个格子里的每只僵尸造成 100 点伤害。', cfg: { shape: 'frog', main: '#a1887f', dark: '#5d4037', light: '#d7ccc8', hat: 'none', acc: 'mine', face: 'happy' } },
+  stunshroom: { key: 'stunshroom', name: '眩晕蘑菇', hp: 240, dmg: 0, atk: 0, stun: true, cost: 0, desc: '紫色蘑菇伞下藏着打瞌睡的小战士。第一只碰到它的僵尸会把它吃掉，随后原地停留 10 秒并变成紫色，之后恢复正常行动。', cfg: { shape: 'nezha', main: '#ce93d8', dark: '#8e24aa', light: '#f3e5f5', hat: 'ribbon', acc: 'shroom', face: 'sad', ribbon: true } }
 };
 const ZOMBIE_DEFS = {
   normal: { key: 'normal', name: '普通僵尸', hp: 200, speed: 0.32, desc: '灰绿色的小龙僵尸，拖着破损的叶子披风，眼睛无神地向前走。', cfg: zcfg('dragon', 'none') },
@@ -942,6 +1133,8 @@ function plantAt(e) {
   const leftPct = (c / 9) * 100; // 让卡片完整落在格子内，避开网格线
   const el = makeEntity('plant', artFor(def), r, leftPct);
   const p = { def, row: r, col: c, x: xPct, leftPct, hp: def.hp, maxhp: def.hp, cd: 0, el, lastAttack: 0 };
+  // 防御植物（名字含「坚果」）从种下起就显示血条
+  if (isDefensive(def)) hpBar(el).style.width = '100%';
   state.plants.push(p);
   state.hand.splice(state.selected, 1); state.selected = -1; renderHand();
   Audio8.playSfx('plant'); particle(xPct, r * 20 + 10, '#c5e1a5');
@@ -950,7 +1143,7 @@ function plantAt(e) {
 function zombieAt(row, def, id) {
   const el = makeEntity('zombie', artFor(def), row, 104);
   if (def.base64) el.style.filter = 'hue-rotate(70deg) saturate(.6)';
-  const z = { def, id: id || ('z' + Date.now() + Math.random()), row, x: 104, hp: def.hp, maxhp: def.hp, el, lastHit: 0, slowUntil: 0, stunUntil: 0 };
+  const z = { def, id: id || ('z' + Date.now() + Math.random()), row, x: 104, hp: def.hp, maxhp: def.hp, el, lastHit: 0, slowUntil: 0, stunUntil: 0, mushroomUntil: 0 };
   state.zombies.push(z); hpBar(z.el).style.width = '100%';
   return z;
 }
@@ -969,6 +1162,32 @@ function randomZombie() {
 function isDefensive(def) { return String((def && def.name) || '').indexOf('坚果') >= 0; }
 // 可承受攻击次数：防御型（名字含坚果）10 次，攻击型 2 次
 function hitLimit(def) { return isDefensive(def) ? 10 : 2; }
+// 土豆地雷：碰到僵尸后爆炸，对正前方一个格子里的每只僵尸造成 100 点伤害
+function isMine(def) { return String((def && def.key) || '') === 'potatomine' || String((def && def.name) || '').indexOf('地雷') >= 0 || String((def && def.name) || '').indexOf('土豆') >= 0; }
+// 眩晕蘑菇：被第一只碰到的僵尸吃掉，僵尸原地停留 10 秒并变成紫色
+function isStunShroom(def) { return String((def && def.key) || '') === 'stunshroom' || String((def && def.name) || '').indexOf('蘑菇') >= 0 || String((def && def.name) || '').indexOf('眩晕') >= 0; }
+// 地雷爆炸：只影响地雷所在前方一个格子（同排、x 落在该格范围内）的僵尸，每只 -100 血
+function explodeMine(mine, now) {
+  const cellW = 100 / 9;
+  const cellLo = mine.col * cellW;          // 地雷所在格左边界
+  const cellHi = cellLo + cellW;            // 右边界（恰好一个格子）
+  let hit = 0;
+  for (const z of state.zombies) {
+    if (z.row !== mine.row || z.hp <= 0) continue;
+    if (z.x >= cellLo && z.x < cellHi) {
+      z.hp -= 100; z.lastHit = now; hit++;
+      z.el.classList.add('hit'); setTimeout(() => z.el && z.el.classList.remove('hit'), 310);
+      hpBar(z.el).style.width = Math.max(0, z.hp / z.maxhp * 100) + '%';
+    }
+  }
+  boom(mine.x, mine.row * 20 + 10);
+  particle(mine.x, mine.row * 20 + 10, '#ffb300');
+  Audio8.playSfx('hit');
+  // 地雷爆炸后自身消失
+  mine.el.remove();
+  state.plants = state.plants.filter(x => x !== mine);
+  return hit;
+}
 // 僵尸整体移动速度降低 10%
 const ZOMBIE_SPEED_FACTOR = 0.9;
 
@@ -1015,39 +1234,58 @@ function tick(ts) {
     }
     return true;
   });
-  // 僵尸移动与啃食：按名字分防御/攻击型；真正碰到植物才算一次攻击；防御型挡10次、攻击型挡2次后消失
+  // 僵尸移动与啃食：坚果墙掉血 10 次后碎裂；土豆地雷接触爆炸；眩晕蘑菇被吃后僵尸变紫停留 10 秒
   for (const z of state.zombies) {
     let sp = ((z.def.speed || .32) + state.speedPenalty * .12) * ZOMBIE_SPEED_FACTOR; // 整体降速 10%
     if (z.slowUntil > now) sp *= .5;
     if (z.stunUntil > now) sp = 0;
+    const mushStunned = z.mushroomUntil > now; // 眩晕蘑菇：原地停留 10 秒
+    if (mushStunned) sp = 0;
     z.el.classList.toggle('slowed', z.slowUntil > now);
     z.el.classList.toggle('stunned', z.stunUntil > now);
+    z.el.classList.toggle('mushroom-stun', mushStunned); // 紫色 + 抖动
     z.x -= sp * dt * 2.6;
 
-    // 同一行、位于僵尸前方且真正接触的植物（不再隔着距离就掉血）
+    // 同一行、位于僵尸前方且真正接触的植物
     const blocker = state.plants
       .filter(p => p.row === z.row && Math.abs(p.x - z.x) < 4 && p.x <= z.x + 3)
       .sort((a, b) => b.x - a.x)[0];
 
-    if (blocker && z.stunUntil <= now) {
-      const defensive = isDefensive(blocker.def);
-      const limit = hitLimit(blocker.def); // 防御 10 次 / 攻击 2 次
-      const stopX = blocker.x + (defensive ? 5.8 : 4.2);
-      if (z.x < stopX) z.x = stopX; // 抵挡期间不能穿过植物
-      // 每 0.8 秒啃一口算一次攻击；植物受击次数达到上限后消失，僵尸继续前进
-      if (!blocker.hits) { blocker.hits = 0; blocker.lastBite = now; }
-      if (now - blocker.lastBite >= 800) {
-        blocker.lastBite = now;
-        blocker.hits++;
-        blocker.hp = blocker.maxhp * (1 - blocker.hits / limit);
-        hpBar(blocker.el).style.width = Math.max(0, (1 - blocker.hits / limit) * 100) + '%';
-        blocker.el.classList.add('hit');
-        particle(blocker.x, z.row * 20 + 10, '#a1887f');
-        clearTimeout(blocker._hitTimer);
-        blocker._hitTimer = setTimeout(() => blocker.el && blocker.el.classList.remove('hit'), 220);
-        if (blocker.hits >= limit) { // 攻击次数已满，植物消失
-          blocker.el.remove();
-          state.plants = state.plants.filter(x => x !== blocker);
+    if (blocker && !mushStunned) {
+      // 土豆地雷：碰到即爆炸，正前方一个格子的僵尸各 -100 血，地雷消失
+      if (isMine(blocker.def)) {
+        explodeMine(blocker, now);
+      }
+      // 眩晕蘑菇：第一只碰到的僵尸把它吃掉，僵尸原地变紫停留 10 秒，蘑菇消失
+      else if (isStunShroom(blocker.def)) {
+        z.mushroomUntil = now + 10000;
+        z.el.classList.add('mushroom-stun');
+        particle(blocker.x, z.row * 20 + 10, '#ce93d8');
+        Audio8.playSfx('hit');
+        blocker.el.remove();
+        state.plants = state.plants.filter(x => x !== blocker);
+      }
+      // 普通啃食：坚果墙(10次) / 其他攻击型植物(2次)，掉血到 0 后消失
+      else if (z.stunUntil <= now) {
+        const defensive = isDefensive(blocker.def);
+        const limit = hitLimit(blocker.def); // 防御 10 次 / 攻击 2 次
+        const stopX = blocker.x + (defensive ? 5.8 : 4.2);
+        if (z.x < stopX) z.x = stopX; // 抵挡期间不能穿过植物
+        if (!blocker.hits) { blocker.hits = 0; blocker.lastBite = now; }
+        if (now - blocker.lastBite >= 800) {
+          blocker.lastBite = now;
+          blocker.hits++;
+          blocker.hp = blocker.maxhp * (1 - blocker.hits / limit);
+          hpBar(blocker.el).style.width = Math.max(0, (1 - blocker.hits / limit) * 100) + '%';
+          blocker.el.classList.add('hit');
+          particle(blocker.x, z.row * 20 + 10, '#a1887f');
+          clearTimeout(blocker._hitTimer);
+          blocker._hitTimer = setTimeout(() => blocker.el && blocker.el.classList.remove('hit'), 220);
+          if (blocker.hits >= limit) { // 攻击次数已满，血量归零，植物消失
+            blocker.hp = 0;
+            blocker.el.remove();
+            state.plants = state.plants.filter(x => x !== blocker);
+          }
         }
       }
     }
@@ -1105,13 +1343,13 @@ function gameOver(win) {
   Audio8.playSfx(win ? 'win' : 'lose');
   if (state.mode === 'single' && win) {
     submitScoreToCloud();
-    // 每关首次通关奖励 30 积分；同一设备重复通关不再发放
-    grantOnce('level', 'L' + state.level, 30, '通关第' + state.level + '关');
+    // 每关首次通关奖励 50 积分；同一设备重复通关不再发放
+    grantOnce('level', 'L' + state.level, 50, '通关第' + state.level + '关');
   }
   document.getElementById('resultTitle').textContent = win ? '🎉 守住了草坪！' : '💀 草坪失守';
   document.getElementById('resultScore').textContent = '本局得分：' + state.score + ' · 击退 ' + state.kills + ' 只僵尸';
   document.getElementById('rewardNotice').textContent = win
-    ? '已计入排行榜（显示昵称）· 本关首次通关 +30 积分，重复通关不再刷分'
+    ? '已计入排行榜（显示昵称）· 本关首次通关 +50 积分，重复通关不再刷分'
     : '再接再厉，答对更多题就能获得更强植物！';
   document.getElementById('wrongArea').innerHTML = '<div style="text-align:center;color:#888">错题记录已同步到教师端，可在教师端查看统计。</div>';
   document.getElementById('resultModal').classList.add('active');
@@ -1548,7 +1786,7 @@ function dexDetail(kind, i) {
     <div class="nm">${escapeHTML(d.name)}</div>
     <div class="ds">${escapeHTML(d.desc || '自定义角色')}</div>
     <div class="ds"><b>${kind === 'plant' ? '生命 ' + d.hp + ' · 攻击 ' + (d.dmg || 0) + ' · 攻速 ' + (d.atk || '-') + 's' : '生命 ' + d.hp + ' · 速度 ' + (d.speed || .32)}</b></div>
-    ${kind === 'plant' ? `<div class="ds">${isDefensive(d) ? '🛡️ 防御型植物（名字含「坚果」）· 可抵挡僵尸 10 次攻击' : '⚔️ 攻击型植物 · 受到僵尸 2 次攻击后消失'}</div>` : ''}
+    ${kind === 'plant' ? `<div class="ds">${isMine(d) ? '💣 土豆地雷 · 碰到僵尸即爆炸，前方一格内每只僵尸 -100 血' : isStunShroom(d) ? '🍄 眩晕蘑菇 · 被首只僵尸吃掉，僵尸变紫停留 10 秒' : isDefensive(d) ? '🛡️ 防御型植物（名字含「坚果」）· 显示血量，抵挡 10 次攻击后碎裂' : '⚔️ 攻击型植物 · 受到僵尸 2 次攻击后消失'}</div>` : ''}
     ${kind === 'zombie' ? '<div class="ds">🟤 灰绿皮肤 + 暗眼窝 + 破损衣物 = 僵尸阵营，与植物卡牌明显区分</div>' : ''}
   </div>`;
   box.classList.remove('hide');
@@ -1590,10 +1828,10 @@ async function pkCreate() {
     host_bet: bet, host_points: pts, status: 'waiting'
   });
   if (error) { toast('创建房间失败：' + error.message, 'warn'); return; }
-  pkSubscribe(); pkWatchRoom();
-  const wait = document.getElementById('pkWait');
-  wait.style.display = 'block';
-  wait.innerHTML = '✅ 房间号 <b style="color:#ffd54f;font-size:20px;letter-spacing:4px">' + code + '</b> 已创建，等待对手加入…<br>你是植物方，设定赌注 ' + bet + ' 分（双方押注相同，对手加入时同时扣除）。';
+  pkSubscribe();
+  enterRoomView();   // 创建后自动进入房间等待界面
+  updateRoomView({ code, host_device: getDeviceKey(), host_nick: identity.nickname, host_bet: bet, guest_device: null, guest_nick: null, stake: 0, status: 'waiting' });
+  pkWatchRoom();
   toast('房间 ' + code + ' 已创建，等待对手加入');
 }
 async function pkJoin() {
@@ -1621,6 +1859,9 @@ async function pkJoin() {
     return;
   }
   state.stake = stake || 0;
+  enterRoomView();   // 加入后进入房间等待界面（双方已到齐）
+  updateRoomView({ code, host_device: room.host_device, host_nick: room.host_nick, host_bet: bet,
+    guest_device: getDeviceKey(), guest_nick: identity.nickname, stake: state.stake, status: 'ready' });
   pkWatchRoom();
   toast('已加入房间 ' + code + '，你是僵尸方，押注 ' + state.stake + ' 分');
 }
@@ -1631,8 +1872,10 @@ function pkWatchRoom() {
     const { data: room } = await sb.from('pk_rooms').select('*').eq('code', state.room).maybeSingle();
     if (!room) return;
     state.guestDevice = room.guest_device || state.guestDevice;
+    // 房间等待界面：实时刷新双方在线状态
+    if (!state.running) updateRoomView(room);
     if (room.status === 'playing' && !state.running) {
-      if (state.role === 'host' && !room.guest_device) return;
+      if (!room.guest_device) return;               // 必须双方到齐才开战
       state.stake = room.stake || state.stake;
       pkStart();
     } else if (room.status === 'finished' && !state.settled) {
@@ -1641,6 +1884,65 @@ function pkWatchRoom() {
       refreshPoints();
     }
   }, 700);
+}
+
+/* ===== PK 房间等待视图 ===== */
+function enterRoomView() {
+  document.getElementById('pkLobby').style.display = 'none';
+  document.getElementById('pkRoomView').style.display = 'block';
+}
+function leaveRoomView() {
+  const rv = document.getElementById('pkRoomView'); if (rv) rv.style.display = 'none';
+  const lb = document.getElementById('pkLobby'); if (lb) lb.style.display = '';
+}
+// 依据房间数据渲染在线状态；双方到齐且我是房主时显示“开始答题”
+function updateRoomView(room) {
+  if (!room) return;
+  document.getElementById('pkRoomCodeBig').textContent = room.code || state.room || '0000';
+  const betTip = document.getElementById('pkRoomBetTip');
+  if (betTip) betTip.textContent = '赌注 ' + (room.stake || room.host_bet || 0) + ' 分 · 双方一致';
+  const hostDev = room.host_device, guestDev = room.guest_device;
+  const iAmHost = state.role === 'host';
+  const myRole = document.getElementById('pkSelfRole');
+  const otherRole = document.getElementById('pkOtherRole');
+  const otherOn = document.getElementById('pkOtherOn');
+  const otherCard = document.getElementById('pkOtherCard');
+  const selfCard = document.getElementById('pkSelfCard');
+  if (myRole) myRole.textContent = iAmHost ? '🌻 植物方（房主）' : '🧟 僵尸方';
+  if (selfCard) selfCard.className = 'pk-status-card on';
+  const bothHere = !!(hostDev && guestDev);
+  if (otherRole) otherRole.textContent = iAmHost
+    ? (guestDev ? '🧟 僵尸方（已加入）' : '等待加入…')
+    : '🌻 植物方（房主）';
+  if (otherOn) otherOn.textContent = bothHere ? '🟢 在线' : '🔴 离线';
+  if (otherCard) otherCard.className = 'pk-status-card ' + (bothHere ? 'on' : 'off');
+  const statusTip = document.getElementById('pkRoomStatus');
+  const beginBtn = document.getElementById('pkBeginBtn');
+  if (statusTip) {
+    if (room.status === 'waiting') statusTip.textContent = iAmHost ? '等待同学输入房间号加入…' : '';
+    else if (room.status === 'ready') statusTip.textContent = iAmHost ? '双方已到齐，点击下方开始答题！' : '双方已到齐，等待房主开始答题…';
+    else statusTip.textContent = '';
+  }
+  // 仅房主、双方到齐、status=ready 时可点开始答题；开始后按钮隐藏
+  if (beginBtn) {
+    const canBegin = iAmHost && bothHere && room.status === 'ready';
+    beginBtn.style.display = canBegin ? 'block' : 'none';
+  }
+}
+// 房主点“开始答题”：调用 SQL 把 ready -> playing，双方 watch 到后自动开战
+async function pkBeginBattle() {
+  if (!sb || state.role !== 'host' || !state.room) { toast('只有房主可以开始答题', 'warn'); return; }
+  const { error } = await sb.rpc('pk_begin_battle', { p_code: state.room, p_host: getDeviceKey() });
+  if (error) { toast('开始答题失败：' + error.message, 'warn'); return; }
+  toast('对战开始！双方各 30 轮答题');
+}
+// 退出房间/返回大厅：清理订阅与监听，回到大厅视图
+function pkLeaveToMenu() {
+  stopPKTimers();
+  if (state.channel) { try { state.channel.unsubscribe(); } catch (e) {} state.channel = null; }
+  state.room = null; state.role = null; state.stake = 0; state.guestDevice = null; state.settled = false;
+  leaveRoomView();
+  refreshPointsUI();
 }
 function pkSubscribe() {
   if (!sb || !state.room) return;
@@ -2307,16 +2609,13 @@ function downloadReview(i) {
 /* ================= 启动 ================= */
 window.onload = async function () {
   renderLevelUI();
-  if (identity) {
-    document.getElementById('uiName').textContent = '👤 ' + identity.nickname;
-    showScreen('levelScreen'); saveIdentityToCloud(); syncChestsFromCloud(); syncApprovedChars();
-  } else showScreen('loginScreen');
+  const needChoice = maybeShowPrivacy();   // 首次进入：弹出隐私声明，选择前不进入游戏
+  if (!needChoice) enterAfterPrivacy();
   const bgm = await loadBgmDB();
   if (bgm) window.__customBgm = bgm;
   startMusic(); updateMusicButton();
   if (sb) loadLeaderboard();
   renderDetectiveRank();
-  if (location.search.indexOf('teacher') >= 0) { showScreen('teacher'); loadTeacherData(); }
   renderHand();
 };
 </script>
