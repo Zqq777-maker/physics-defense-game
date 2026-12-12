@@ -2585,35 +2585,53 @@ function teacherTab(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
 }
+// 单表查询容错：网络抖动/超时只影响该表，不再让整个教师端加载失败
+// 12 秒竞速超时，避免单表长期挂起拖住整个教师端
+function _safeQuery(p, label) {
+  const timeout = new Promise(res => setTimeout(() => res({ data: [], error: new Error('查询超时'), __failed: true }), 12000));
+  return Promise.race([
+    p.then(res => res).catch(e => {
+      console.warn('教师端[' + label + ']加载失败，已跳过：', e);
+      return { data: [], error: e, __failed: true };
+    }),
+    timeout
+  ]);
+}
 async function loadTeacherData() {
   if (!sb) { toast('教师端需要 Supabase 云端', 'warn'); return; }
+  const refreshBtn = document.querySelector('.teacher-head .btn.blue.small');
+  if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = '加载中…'; }
   try {
+    // 降低 quiz_attempts 上限：1000 行就有 300KB+，20000 行在网络差时必超时
     const [w, f, s, st, ch, att, cs, pt, gr, nt] = await Promise.all([
-      sb.from('wrong_questions').select('*').order('id', { ascending: false }).limit(3000),
-      sb.from('feedbacks').select('*').order('id', { ascending: false }).limit(500),
-      sb.from('shared_chars').select('*').order('id', { ascending: false }).limit(200),
-      sb.from('students').select('*').order('updated_at', { ascending: false }).limit(500),
-      sb.from('teacher_chests').select('*').order('id', { ascending: false }).limit(500),
-      sb.from('quiz_attempts').select('*').order('id', { ascending: false }).limit(20000),
-      sb.from('privacy_consents').select('*').order('consent_at', { ascending: false }).limit(5000),
-      sb.from('student_points').select('*').limit(5000).catch(() => ({ data: [], error: null })),
-      sb.from('point_grants').select('*').order('id', { ascending: false }).limit(500).catch(() => ({ data: [], error: null })),
-      sb.from('announcements').select('*').order('id', { ascending: false }).limit(100).catch(() => ({ data: [], error: null }))
+      _safeQuery(sb.from('wrong_questions').select('*').order('id', { ascending: false }).limit(3000), '错题'),
+      _safeQuery(sb.from('feedbacks').select('*').order('id', { ascending: false }).limit(500), '意见箱'),
+      _safeQuery(sb.from('shared_chars').select('*').order('id', { ascending: false }).limit(200), '共享角色'),
+      _safeQuery(sb.from('students').select('*').order('updated_at', { ascending: false }).limit(500), '学生'),
+      _safeQuery(sb.from('teacher_chests').select('*').order('id', { ascending: false }).limit(500), '宝箱'),
+      _safeQuery(sb.from('quiz_attempts').select('*').order('id', { ascending: false }).limit(3000), '答题记录'),
+      _safeQuery(sb.from('privacy_consents').select('*').order('consent_at', { ascending: false }).limit(5000), '签署记录'),
+      _safeQuery(sb.from('student_points').select('*').limit(5000), '积分'),
+      _safeQuery(sb.from('point_grants').select('*').order('id', { ascending: false }).limit(500), '发放记录'),
+      _safeQuery(sb.from('announcements').select('*').order('id', { ascending: false }).limit(100), '公告')
     ]);
     ALL_WRONG = w.data || []; ALL_FEEDBACK = f.data || []; ALL_SHARED = s.data || [];
     ALL_STUDENTS = st.data || []; ALL_CHESTS = ch.data || []; ALL_ATTEMPTS = att.data || []; ALL_CONSENTS = cs.data || [];
     ALL_POINTS = pt.data || []; ALL_GRANTS = gr.data || []; ALL_NOTICES = nt.data || [];
-    if (s.error) { ALL_SHARED = []; toast('共享角色表字段未完成初始化，请执行 supabase_setup.sql', 'warn'); }
-    if (ch.error) { ALL_CHESTS = []; }
-    if (cs.error) { ALL_CONSENTS = []; toast('签署记录表未初始化，请执行 隐私签署记录.sql', 'warn'); }
-    if (gr.error || nt.error) toast('发积分/公告表未初始化，请执行 教师积分与公告.sql', 'warn');
-    if (w.error) throw w.error;
+    const failed = [w, f, s, st, ch, att, cs, pt, gr, nt].filter(x => x.__failed);
+    if (s.error && !s.__failed) { ALL_SHARED = []; toast('共享角色表字段未完成初始化，请执行 supabase_setup.sql', 'warn'); }
+    if (gr.error && !gr.__failed || nt.error && !nt.__failed) toast('发积分/公告表未初始化，请执行 教师积分与公告.sql', 'warn');
+    if (w.error && !w.__failed) toast('错题表字段异常，请执行 supabase_setup.sql', 'warn');
     const tags = Array.from(new Set(ALL_WRONG.map(x => x.knowledge).filter(Boolean)));
     document.getElementById('filterTag').innerHTML = '<option value="all">全部</option>' + tags.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     renderWrongTable(); renderRateTable(); renderStudentList(); renderFeedback(); renderAudit(); renderChestPanel(); renderConsentTable();
     renderGrantSelect(); renderGrantTable(); renderNoticeList();
-    toast('教师端数据已加载');
+    if (failed.length) toast('教师端已加载（' + (10 - failed.length) + '/10 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
+    else toast('教师端数据已加载');
   } catch (e) { console.warn(e); toast('数据加载失败：' + e.message, 'danger'); }
+  finally {
+    if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = '刷新数据'; }
+  }
 }
 function applyFilter() {
   const lv = document.getElementById('filterLevel').value;
