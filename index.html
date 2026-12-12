@@ -600,6 +600,7 @@ body.detective-fs .detective-fs-bar{display:block}
     <button class="tab-btn" data-tab="chest" onclick="teacherTab('chest')">🎁 发宝箱</button>
     <button class="tab-btn" data-tab="feedback" onclick="teacherTab('feedback')">💌 意见箱</button>
     <button class="tab-btn" data-tab="audit" onclick="teacherTab('audit')">💎 共享审核</button>
+    <button class="tab-btn" data-tab="privacy" onclick="teacherTab('privacy')">🛡️ 隐私签署</button>
   </div>
 
   <div class="panel" id="panel-chest">
@@ -671,6 +672,21 @@ body.detective-fs .detective-fs-bar{display:block}
   <div class="panel" id="panel-audit">
     <div id="auditList" style="display:flex;flex-wrap:wrap;gap:14px"></div>
   </div>
+
+  <div class="panel" id="panel-privacy">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">记录每位学生在进入游戏时签署隐私声明的情况（按设备去重，保留首次签署时间）。声明版本可用于区分不同文本。</div>
+    <div class="stat-row">
+      <div class="stat-box"><div class="n" id="stConsent">0</div><div class="l">已签署人数</div></div>
+      <div class="stat-box"><div class="n" id="stConsentClass">0</div><div class="l">涉及班级</div></div>
+      <div class="stat-box"><div class="n" id="stNoName">0</div><div class="l">未填资料</div></div>
+    </div>
+    <div class="filters">
+      <label>搜索：<input id="consentSearch" placeholder="姓名/昵称/班级" style="width:180px" oninput="renderConsentTable()"></label>
+      <button class="btn blue small" onclick="loadTeacherData()">刷新数据</button>
+      <button class="btn purple small" onclick="exportConsentCSV()">📗 导出签署名单 CSV</button>
+    </div>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>序号</th><th>签署时间</th><th>真实姓名</th><th>昵称</th><th>班级</th><th>声明版本</th><th>设备号</th></tr></thead><tbody id="consentBody"></tbody></table></div>
+  </div>
 </div>
 
 <div id="printReport"></div>
@@ -708,6 +724,22 @@ function canTransmit(tag) {
   if (!researchAllowed()) { if (tag) console.info('[隐私] 未同意，已跳过上传：' + tag); return false; }
   return true;
 }
+// 隐私声明版本号（声明内容变更时手动 +1，便于区分学生签署的是哪一版）
+const POLICY_VERSION = 'v1.0-2026-12-12';
+// 上报签署记录：按设备号 upsert，首次同意时间由服务端保留；失败不影响进入游戏
+async function reportConsent() {
+  if (!sb || !researchAllowed()) return;
+  try {
+    const id = identity || {};
+    await sb.rpc('record_privacy_consent', {
+      p_device: getDeviceKey(),
+      p_real: id.realName || '',
+      p_nick: id.nickname || '',
+      p_class: id.className || '',
+      p_version: POLICY_VERSION
+    });
+  } catch (e) { console.warn('[隐私] 签署记录上报失败', e); }
+}
 
 let toastTimer = null;
 function toast(msg, type) {
@@ -735,6 +767,7 @@ function submitPrivacy() {
   }
   LS.set('pvz_privacy_consent', 'yes');
   document.getElementById('privacyModal').classList.remove('active');
+  reportConsent();   // 立即上报签署记录（此时可能尚未登录，姓名在登录后再补）
   toast('已同意，欢迎进入游戏！');
   enterAfterPrivacy();
 }
@@ -816,6 +849,7 @@ async function saveIdentityToCloud() {
       device_key: getDeviceKey(), real_name: identity.realName, nickname: identity.nickname,
       class_name: identity.className, updated_at: new Date().toISOString()
     }, { onConflict: 'device_key' });
+    reportConsent();   // 登录后再报一次，把真实姓名/昵称/班级补进签署记录
   } catch (e) { console.warn('身份同步失败', e); }
 }
 function getDeviceKey() {
@@ -2114,7 +2148,7 @@ async function pkExit() {
 }
 
 /* ================= 教师端 ================= */
-let ALL_WRONG = [], ALL_FEEDBACK = [], ALL_SHARED = [], ALL_STUDENTS = [], ALL_CHESTS = [], ALL_ATTEMPTS = [], FILTERED_WRONG = [];
+let ALL_WRONG = [], ALL_FEEDBACK = [], ALL_SHARED = [], ALL_STUDENTS = [], ALL_CHESTS = [], ALL_ATTEMPTS = [], ALL_CONSENTS = [], FILTERED_WRONG = [];
 function teacherTab(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
@@ -2122,22 +2156,24 @@ function teacherTab(tab) {
 async function loadTeacherData() {
   if (!sb) { toast('教师端需要 Supabase 云端', 'warn'); return; }
   try {
-    const [w, f, s, st, ch, att] = await Promise.all([
+    const [w, f, s, st, ch, att, cs] = await Promise.all([
       sb.from('wrong_questions').select('*').order('id', { ascending: false }).limit(3000),
       sb.from('feedbacks').select('*').order('id', { ascending: false }).limit(500),
       sb.from('shared_chars').select('*').order('id', { ascending: false }).limit(200),
       sb.from('students').select('*').order('updated_at', { ascending: false }).limit(500),
       sb.from('teacher_chests').select('*').order('id', { ascending: false }).limit(500),
-      sb.from('quiz_attempts').select('*').order('id', { ascending: false }).limit(20000)
+      sb.from('quiz_attempts').select('*').order('id', { ascending: false }).limit(20000),
+      sb.from('privacy_consents').select('*').order('consent_at', { ascending: false }).limit(5000)
     ]);
     ALL_WRONG = w.data || []; ALL_FEEDBACK = f.data || []; ALL_SHARED = s.data || [];
-    ALL_STUDENTS = st.data || []; ALL_CHESTS = ch.data || []; ALL_ATTEMPTS = att.data || [];
+    ALL_STUDENTS = st.data || []; ALL_CHESTS = ch.data || []; ALL_ATTEMPTS = att.data || []; ALL_CONSENTS = cs.data || [];
     if (s.error) { ALL_SHARED = []; toast('共享角色表字段未完成初始化，请执行 supabase_setup.sql', 'warn'); }
     if (ch.error) { ALL_CHESTS = []; }
+    if (cs.error) { ALL_CONSENTS = []; toast('签署记录表未初始化，请执行 隐私签署记录.sql', 'warn'); }
     if (w.error) throw w.error;
     const tags = Array.from(new Set(ALL_WRONG.map(x => x.knowledge).filter(Boolean)));
     document.getElementById('filterTag').innerHTML = '<option value="all">全部</option>' + tags.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
-    renderWrongTable(); renderRateTable(); renderStudentList(); renderFeedback(); renderAudit(); renderChestPanel();
+    renderWrongTable(); renderRateTable(); renderStudentList(); renderFeedback(); renderAudit(); renderChestPanel(); renderConsentTable();
     toast('教师端数据已加载');
   } catch (e) { console.warn(e); toast('数据加载失败：' + e.message, 'danger'); }
 }
@@ -2259,6 +2295,37 @@ function renderFeedback() {
   document.getElementById('feedbackBody').innerHTML = ALL_FEEDBACK.map(f =>
     `<tr><td>${escapeHTML((f.created_at || '').slice(0, 16).replace('T', ' '))}</td><td><b>${escapeHTML(f.student_name || '')}</b></td><td>${escapeHTML(f.student_nickname || '')}</td><td>${escapeHTML(f.student_class || '')}</td><td>${escapeHTML(f.content || '')}</td></tr>`).join('')
     || '<tr><td colspan="5" style="text-align:center;color:#999">暂无留言</td></tr>';
+}
+/* 教师端：隐私签署记录列表 + 导出 */
+function consentRows() {
+  const kw = (document.getElementById('consentSearch') ? document.getElementById('consentSearch').value : '').trim().toLowerCase();
+  return (ALL_CONSENTS || []).filter(c => !kw ||
+    ((c.real_name || '') + (c.nickname || '') + (c.class_name || '') + (c.device_key || '')).toLowerCase().indexOf(kw) >= 0);
+}
+function renderConsentTable() {
+  const body = document.getElementById('consentBody'); if (!body) return;
+  const rows = consentRows();
+  document.getElementById('stConsent').textContent = (ALL_CONSENTS || []).length;
+  document.getElementById('stConsentClass').textContent = new Set((ALL_CONSENTS || []).map(c => c.class_name).filter(Boolean)).size;
+  document.getElementById('stNoName').textContent = (ALL_CONSENTS || []).filter(c => !c.real_name).length;
+  body.innerHTML = rows.map((c, i) =>
+    `<tr><td>${i + 1}</td><td>${escapeHTML((c.consent_at || '').slice(0, 19).replace('T', ' '))}</td>
+    <td><b>${escapeHTML(c.real_name || '—')}</b></td><td>${escapeHTML(c.nickname || '—')}</td><td>${escapeHTML(c.class_name || '—')}</td>
+    <td><span class="tag">${escapeHTML(c.policy_version || '—')}</span></td><td style="font-size:11px;color:#999">${escapeHTML(c.device_key || '')}</td></tr>`
+  ).join('') || '<tr><td colspan="7" style="text-align:center;color:#999">暂无签署记录（学生同意隐私声明后自动记录）</td></tr>';
+}
+function exportConsentCSV() {
+  if (!ALL_CONSENTS || !ALL_CONSENTS.length) { toast('暂无签署记录可导出', 'warn'); return; }
+  const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const head = ['序号', '签署时间', '真实姓名', '昵称', '班级', '声明版本', '设备号', '同意'];
+  const lines = [head.map(esc).join(',')];
+  consentRows().forEach((c, i) => lines.push([
+    i + 1, (c.consent_at || '').replace('T', ' ').slice(0, 19), c.real_name || '', c.nickname || '',
+    c.class_name || '', c.policy_version || '', c.device_key || '', c.consent === 'yes' ? '同意' : (c.consent || '')
+  ].map(esc).join(',')));
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  saveBlob(blob, '隐私声明签署名单_' + new Date().toISOString().slice(0, 10) + '.csv');
+  toast('签署名单已导出（' + consentRows().length + ' 条）');
 }
 function renderAudit() {
   document.getElementById('auditList').innerHTML = ALL_SHARED.map(s =>
