@@ -1638,7 +1638,7 @@ function showQuestion(q, multi, cb) {
   const src = qImgSrc(q);
   img.src = src || ''; img.style.display = src ? 'block' : 'none';
   document.getElementById('quizOptions').innerHTML = (q.options || []).map((o, i) =>
-    `<button class="option" id="opt${i}" onclick="pickOption(${i},${!!multi})">${String.fromCharCode(65 + i)}. ${o}</button>`).join('');
+    `<button class="option" id="opt${i}" onclick="pickOption(${i},${!!multi})">${String.fromCharCode(65 + i)}. ${escapeHTML(o)}</button>`).join('');
   document.getElementById('quizSubmit').style.display = multi ? 'block' : 'none';
   const tip = document.getElementById('quizResultTip'); if (tip) tip.style.display = 'none';
   disableOptions(false);
