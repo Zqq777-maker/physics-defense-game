@@ -117,7 +117,7 @@ body.teacher-mode #teacherScreen{display:flex!important;}
 
 .sidebar{width:100%;background:linear-gradient(180deg,rgba(36,52,22,.95),rgba(22,32,14,.95));border-radius:15px;padding:12px 15px;border:2px solid #558b2f;color:#fff;box-shadow:var(--shadow);}
 .sidebar h3{margin:0 0 10px;color:var(--gold);text-align:center;font-size:15px;}
-#leaderboard{list-style:none;padding:0;margin:0;font-size:13px;max-height:150px;overflow-y:auto;}
+#leaderboard{list-style:none;padding:0;margin:0;font-size:13px;max-height:min(60vh,460px);overflow-y:auto;}
 #leaderboard li{display:flex;justify-content:space-between;padding:7px 10px;background:rgba(255,255,255,.08);border-radius:8px;margin-bottom:5px;}
 #leaderboard li.me{background:rgba(255,213,79,.22);border:1px solid var(--gold);}
 
@@ -479,7 +479,7 @@ body.detective-fs .detective-fs-bar{display:block}
   </div>
   <div class="sidebar hide" id="sideBar">
     <button class="side-close" onclick="toggleLeaderboard()" title="关闭排行榜">✕</button>
-    <h3>🏆 实时排行榜（昵称）</h3><ul id="leaderboard"><li style="text-align:center;opacity:.6">加载中…</li></ul>
+    <h3>🏆 实时排行榜（昵称）<span id="lbCount" style="font-size:11px;color:#cddc8a;font-weight:600"></span></h3><ul id="leaderboard"><li style="text-align:center;opacity:.6">加载中…</li></ul>
   </div>
 </div>
 
@@ -565,6 +565,10 @@ body.detective-fs .detective-fs-bar{display:block}
     <button class="btn" onclick="saveCustomChar()">保存并关闭</button>
   </div>
   <div id="musicPreview" class="hide"><p style="color:#2e7d32;font-weight:800">✅ 音乐已加载</p><button class="btn" onclick="saveMusic()">保存并关闭</button></div>
+  <div id="renameArea" class="hide">
+    <div class="field"><label>新昵称（最多 12 个字）</label><input id="renameInput" maxlength="12" placeholder="输入你想使用的新昵称"></div>
+    <button class="btn" onclick="useRenameCard()">✅ 确认改名</button>
+  </div>
   <button class="btn gray" onclick="cancelBox()">放回背包</button>
 </div></div>
 
@@ -592,10 +596,11 @@ body.detective-fs .detective-fs-bar{display:block}
 <!-- 图鉴 -->
 <div class="modal" id="dexModal"><div class="modal-card wide">
   <button class="modal-close" onclick="closeModal('dexModal')" title="关闭">✕</button>
-  <h2>📖 角色图鉴</h2>
+  <h2 id="dexTitle">📖 角色图鉴</h2>
   <div class="dex-tabs">
     <button class="btn small" id="dexTabPlant" onclick="openDex('plant')">🌿 植物</button>
     <button class="btn pink small" id="dexTabZombie" onclick="openDex('zombie')">🧟 僵尸</button>
+    <button class="btn small" style="background:#ffb300;color:#fff" id="dexTabItem" onclick="openDex('item')">🎁 道具</button>
   </div>
   <div class="dex-grid" id="dexGrid"></div>
   <div class="dex-detail hide" id="dexDetail"></div>
@@ -667,6 +672,7 @@ body.detective-fs .detective-fs-bar{display:block}
             <option value="local_zombie">🧟 本地僵尸宝箱</option>
             <option value="shared_plant">💎 共享植物宝箱</option>
             <option value="shared_zombie">💎 共享僵尸宝箱</option>
+            <option value="rename">🏷️ 改名卡</option>
           </select>
         </label>
         <label style="font-weight:700;font-size:13px">数量
@@ -1621,8 +1627,17 @@ function gameOver(win) {
   document.getElementById('resultModal').classList.add('active');
 }
 function backToLevels() {
-  state.running = false; if (state.raf) cancelAnimationFrame(state.raf);
+  state.running = false; state.mode = 'single'; state.room = null; state.role = null;
+  stopPKTimers();
   if (state.channel) { try { state.channel.unsubscribe(); } catch (e) {} state.channel = null; }
+  // 恢复单人顶栏，隐藏PK顶栏，确保回到初始界面时状态干净
+  const sb1 = document.getElementById('singleBar'), pb = document.getElementById('pkBar');
+  if (sb1) sb1.classList.remove('hide');
+  if (pb) pb.classList.add('hide');
+  // 关闭所有可能残留的弹窗
+  ['resultModal', 'quizModal', 'boxModal', 'dexModal'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.classList.remove('active');
+  });
   showScreen('levelScreen');
 }
 
@@ -1801,19 +1816,35 @@ async function submitScoreToCloud() {
 async function loadLeaderboard() {
   if (!sb) return;
   const render = (data) => {
-    document.getElementById('leaderboard').innerHTML = (data || []).slice(0, 12).map((r, i) => {
+    const rows = (data || []).slice(0, 200);
+    const cnt = document.getElementById('lbCount');
+    if (cnt) cnt.textContent = rows.length ? '（共 ' + rows.length + ' 人）' : '';
+    document.getElementById('leaderboard').innerHTML = rows.map((r, i) => {
       const me = identity && (r.name === identity.nickname || r.name === identity.realName);
       return `<li class="${me ? 'me' : ''}"><span>${i + 1}. ${me ? '🌟 ' : ''}${escapeHTML(r.name)}</span><b>${r.score} 分</b></li>`;
     }).join('') || '<li style="opacity:.6;text-align:center">还没有成绩，快去挑战吧！</li>';
   };
-  // 首选：学习积分榜（真实积分 student_points）
+  // 首选：直接读 student_points 真实积分表（RLS 已关闭，anon 可读全部学生，不受函数 limit 30 限制）
+  const mapPoints = (list) => (list || []).filter(r => (Number(r.points) || 0) > 0).map(r => ({
+    name: String(r.nickname || r.real_name || '匿名同学'),
+    class: String(r.class_name || ''),
+    score: Number(r.points) || 0
+  })).sort((a, b) => b.score - a.score);
+  try {
+    const { data, error } = await sb.from('student_points')
+      .select('nickname,real_name,class_name,points')
+      .order('points', { ascending: false }).limit(200);
+    if (error) throw error;
+    const rows = mapPoints(data);
+    if (rows.length) { render(rows); return; }
+  } catch (e) { /* 直读失败则回退函数 */ }
+  // 回退1：学习积分榜函数（security definer，最多30条）
   try {
     const { data, error } = await sb.rpc('get_top_points');
     if (error) throw error;
-    render(data);
-    return;
+    if (data && data.length) { render(data); return; }
   } catch (e) { /* 函数未建好则回退旧榜 */ }
-  // 回退：旧的游戏得分榜（防止函数尚未部署时排行榜空白）
+  // 回退2：旧的游戏得分榜（防止函数尚未部署时排行榜空白）
   try {
     const { data, error } = await sb.rpc('get_top_scores');
     if (error) throw error;
@@ -1969,12 +2000,12 @@ let tempPhotoBase64 = '', tempMusicBase64 = '', tempPhotoCfg = null, currentBoxT
 function addChest(type, silent) {
   const b = LS.get('pvz_backpack', {});
   b[type] = (b[type] || 0) + 1; LS.set('pvz_backpack', b);
-  if (!silent) toast('获得一个宝箱！去背包看看吧');
+  if (!silent) toast('获得一个道具！去背包看看吧');
 }
 async function openBag() {
   await syncChestsFromCloud(); // 打开背包时再同步一次，老师刚发的宝箱也能立刻到账
   const b = LS.get('pvz_backpack', {});
-  const names = { music: '🎵 音乐宝箱', local_plant: '🌱 本地植物', local_zombie: '🧟 本地僵尸', shared_plant: '🌿 共享植物', shared_zombie: '👻 共享僵尸' };
+  const names = { music: '🎵 音乐宝箱', local_plant: '🌱 本地植物', local_zombie: '🧟 本地僵尸', shared_plant: '🌿 共享植物', shared_zombie: '👻 共享僵尸', rename: '🏷️ 改名卡' };
   const items = Object.keys(b).filter(k => b[k] > 0);
   document.getElementById('bagItems').innerHTML = items.length
     ? items.map(k => `<button class="btn small orange" onclick="openBox('${k}')">${names[k] || k} × ${b[k]}</button>`).join('')
@@ -1987,16 +2018,23 @@ function consumeChest(type) {
   b[type]--; LS.set('pvz_backpack', b); return true;
 }
 function openBox(type) {
-  if (!consumeChest(type)) { toast('这个宝箱用完啦', 'warn'); return; }
+  if (!consumeChest(type)) { toast('这个道具用完啦', 'warn'); return; }
   document.getElementById('bagModal').classList.remove('active');
   currentBoxType = type; tempPhotoBase64 = ''; tempMusicBase64 = '';
-  const music = type === 'music';
-  document.getElementById('boxTitle').textContent = music ? '🎵 音乐宝箱' : '✨ 自定义角色宝箱';
-  document.getElementById('boxDesc').textContent = music ? '上传一首你喜欢的音乐作为游戏背景音。' : '上传照片，生成属于你的植物或僵尸卡牌！';
-  document.getElementById('photoArea').classList.toggle('hide', music);
+  const music = type === 'music', rename = type === 'rename';
+  document.getElementById('boxTitle').textContent = rename ? '🏷️ 改名卡' : (music ? '🎵 音乐宝箱' : '✨ 自定义角色宝箱');
+  document.getElementById('boxDesc').textContent = rename ? '使用改名卡修改自己的昵称，修改后立即生效。'
+    : (music ? '上传一首你喜欢的音乐作为游戏背景音。' : '上传照片，生成属于你的植物或僵尸卡牌！');
+  // 每次打开先重置所有专属区域
+  document.getElementById('photoArea').classList.toggle('hide', music || rename);
   document.getElementById('musicArea').classList.toggle('hide', !music);
+  document.getElementById('renameArea').classList.toggle('hide', !rename);
   document.getElementById('photoPreview').classList.add('hide');
   document.getElementById('musicPreview').classList.add('hide');
+  if (rename) {
+    const inp = document.getElementById('renameInput');
+    if (inp) inp.value = (identity && identity.nickname) || '';
+  }
   document.getElementById('speedForm').classList.toggle('hide', type === 'local_zombie' || type === 'shared_zombie');
   document.getElementById('hpForm').classList.toggle('hide', !(type === 'local_zombie' || type === 'shared_zombie'));
   document.getElementById('customModal').classList.add('active');
@@ -2004,7 +2042,35 @@ function openBox(type) {
 function cancelBox() {
   addChest(currentBoxType, true);
   document.getElementById('customModal').classList.remove('active');
-  toast('宝箱已放回背包');
+  toast('道具已放回背包');
+}
+// 改名卡：确认改名。道具在 openBox 时已消耗，成功则不回补（一次性使用）
+async function useRenameCard() {
+  const inp = document.getElementById('renameInput');
+  const nick = inp ? inp.value.trim() : '';
+  if (!nick) { toast('请输入新昵称', 'warn'); return; }
+  if (nick.length > 12) { toast('昵称最多 12 个字', 'warn'); return; }
+  if (!identity) { toast('请先登录后再改名', 'warn'); return; }
+  const oldNick = identity.nickname;
+  identity.nickname = nick;
+  LS.set('pvz_identity', identity);
+  // 顶部栏昵称立即更新
+  const un = document.getElementById('uiName'); if (un) un.textContent = '👤 ' + nick;
+  document.getElementById('customModal').classList.remove('active');
+  document.getElementById('renameInput').value = '';
+  toast('昵称已修改为「' + nick + '」');
+  // 云端同步：排行榜 student_points.nickname 无条件同步（任何学生改名都要在云端排行榜生效）
+  // students 表的完整身份信息仍走 saveIdentityToCloud() 内部的隐私开关，不强传。
+  if (sb) {
+    try { await saveIdentityToCloud(); } catch (e) { console.warn('改名同步身份失败', e); }
+    // 排行榜昵称必须同步：独立于 researchAllowed，未同意隐私传输的学生改名也要在排行榜显示新昵称
+    try {
+      await sb.rpc('points_sync', {
+        p_device: getDeviceKey(), p_points: myPoints,
+        p_nick: nick, p_real: '', p_class: ''
+      });
+    } catch (e) { console.warn('改名同步排行榜失败', e); }
+  }
 }
 async function processPhoto(input) {
   const f = input.files[0]; if (!f) return;
@@ -2081,12 +2147,29 @@ function saveMusic() {
 }
 
 /* ================= 图鉴 ================= */
+// 道具图鉴数据：图标 + 名称 + 介绍（点击道具卡片显示详情）
+const ITEM_DEFS = [
+  { key: 'music', icon: '🎵', name: '音乐宝箱', desc: '开启后可上传一首自己喜欢的音乐，作为游戏背景音乐，随时切换原声与自定义音乐。' },
+  { key: 'local_plant', icon: '🌱', name: '本地植物宝箱', desc: '上传照片生成一张专属植物卡牌，只在本机保存和使用，不影响其他同学。' },
+  { key: 'local_zombie', icon: '🧟', name: '本地僵尸宝箱', desc: '上传照片生成一张专属僵尸卡牌，只在本机保存和使用，不影响其他同学。' },
+  { key: 'shared_plant', icon: '💎', name: '共享植物宝箱', desc: '上传照片生成一张植物卡牌，提交老师审核通过后，会下发给全班同学的图鉴与卡池。' },
+  { key: 'shared_zombie', icon: '👻', name: '共享僵尸宝箱', desc: '上传照片生成一张僵尸卡牌，提交老师审核通过后，会下发给全班同学的图鉴与卡池。' },
+  { key: 'rename', icon: '🏷️', name: '改名卡', desc: '获得之后可以修改自己的昵称。' }
+];
 function openDex(kind) {
   showScreen('game');
   document.getElementById('dexModal').classList.add('active');
   document.getElementById('dexTabPlant').className = kind === 'plant' ? 'btn small' : 'btn gray small';
   document.getElementById('dexTabZombie').className = kind === 'zombie' ? 'btn pink small' : 'btn gray small';
+  document.getElementById('dexTabItem').className = kind === 'item' ? 'btn small' : 'btn gray small';
+  document.getElementById('dexTitle').textContent = kind === 'item' ? '🎁 道具图鉴' : '📖 角色图鉴';
   document.getElementById('dexDetail').classList.add('hide');
+  if (kind === 'item') {
+    document.getElementById('dexGrid').innerHTML = ITEM_DEFS.map((d, i) =>
+      `<div class="dex-item" onclick="itemDetail(${i})"><div style="height:72px;display:flex;align-items:center;justify-content:center;font-size:52px;line-height:1">${d.icon}</div>
+      <div class="nm">${escapeHTML(d.name)}</div><div class="tp">道具</div></div>`).join('');
+    return;
+  }
   const locals = LS.get(kind === 'plant' ? 'pvz_local_plants' : 'pvz_local_zombies', []);
   const shared = LS.get(kind === 'plant' ? 'pvz_shared_plants' : 'pvz_shared_zombies', []);
   const defs = (kind === 'plant' ? Object.values(PLANT_DEFS) : Object.values(ZOMBIE_DEFS)).concat(locals, shared);
@@ -2094,6 +2177,16 @@ function openDex(kind) {
     `<div class="dex-item" onclick="dexDetail('${kind}',${i})"><div style="height:72px;display:flex;align-items:center;justify-content:center">${artFor(d)}</div>
     <div class="nm">${escapeHTML(d.name)}</div><div class="tp">${kind === 'plant' ? '植物' : '僵尸'}</div></div>`).join('');
   window.__dexDefs = defs;
+}
+// 道具详情：点击道具图鉴卡片后显示介绍
+function itemDetail(i) {
+  const d = ITEM_DEFS[i]; if (!d) return;
+  const box = document.getElementById('dexDetail');
+  box.innerHTML = `<div style="width:110px;height:110px;display:flex;align-items:center;justify-content:center;font-size:72px;line-height:1;flex-shrink:0">${d.icon}</div><div>
+    <div class="nm">${escapeHTML(d.name)}</div>
+    <div class="ds">${escapeHTML(d.desc)}</div>
+  </div>`;
+  box.classList.remove('hide');
 }
 function dexDetail(kind, i) {
   const d = window.__dexDefs[i]; if (!d) return;
@@ -2255,12 +2348,13 @@ async function pkBeginBattle() {
   if (error) { toast('开始答题失败：' + error.message, 'warn'); return; }
   toast('对战开始！双方各 30 轮答题');
 }
-// 退出房间/返回大厅：清理订阅与监听，回到大厅视图
+// 退出房间/返回：清理订阅与监听，回到游戏初始界面
 function pkLeaveToMenu() {
   stopPKTimers();
   if (state.channel) { try { state.channel.unsubscribe(); } catch (e) {} state.channel = null; }
   state.room = null; state.role = null; state.stake = 0; state.guestDevice = null; state.settled = false;
   leaveRoomView();
+  backToLevels();   // 真正回到初始界面，而非停留在PK大厅
   refreshPointsUI();
 }
 function pkSubscribe() {
@@ -2456,15 +2550,24 @@ async function pkRefundRoom() {
   toast('已退还双方积分');
   refreshPoints();
 }
-async function pkExit() {
-  if (state.mode === 'pk' && state.room && sb) {
-    try { await sb.rpc('pk_cancel_confirm', { p_code: state.room, p_device: getDeviceKey() }); }
-    catch (e) { console.warn('PK退款取消失败', e); }
-  }
-  state.running = false; stopPKTimers();
+function pkExit() {
+  // 先记录房间号，立即同步清理并返回初始界面——绝不让网络退款请求阻塞返回
+  const code = state.room;
+  state.running = false;
+  stopPKTimers();
   closeModal('resultModal');
   if (state.channel) { try { state.channel.unsubscribe(); } catch (e) {} state.channel = null; }
   backToLevels();
+  // 退款放到后台：即使网络超时/卡住也不影响界面返回；带 8 秒超时兜底
+  if (code && sb && getDeviceKey()) {
+    try {
+      Promise.race([
+        sb.rpc('pk_cancel_confirm', { p_code: code, p_device: getDeviceKey() }),
+        new Promise(res => setTimeout(() => res({ __timeout: true }), 8000))
+      ]).then(() => { try { refreshPoints(); } catch (e) {} })
+        .catch(e => console.warn('PK退款取消失败', e));
+    } catch (e) { console.warn('PK退款请求异常', e); }
+  }
 }
 
 /* ================= 教师端 ================= */
@@ -2870,7 +2973,7 @@ async function approveShared(k) {
 /* ---------- 教师端：向学生端发送宝箱 ---------- */
 const CHEST_NAMES = {
   music: '🎵 音乐宝箱', local_plant: '🌱 本地植物宝箱', local_zombie: '🧟 本地僵尸宝箱',
-  shared_plant: '💎 共享植物宝箱', shared_zombie: '💎 共享僵尸宝箱'
+  shared_plant: '💎 共享植物宝箱', shared_zombie: '💎 共享僵尸宝箱', rename: '🏷️ 改名卡'
 };
 function renderChestPanel() {
   // 学生下拉：优先 students 表；同时并入只有错题记录的学生（按设备/昵称去重）
@@ -2944,7 +3047,7 @@ async function syncChestsFromCloud() {
     LS.set('pvz_claimed_chests', claimedIds);
     const ids = data.filter(c => claimedIds.indexOf(c.id) >= 0).map(c => c.id);
     await sb.from('teacher_chests').update({ claimed: true, claimed_at: new Date().toISOString() }).in('id', ids);
-    toast('🎁 收到老师赠送的 ' + total + ' 个宝箱！去背包查看');
+    toast('🎁 收到老师赠送的 ' + total + ' 个道具！去背包查看');
   } catch (e) { console.warn('领取宝箱失败', e); }
 }
 async function submitFeedback() {
