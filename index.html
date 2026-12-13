@@ -114,18 +114,22 @@ body.teacher-locked .gate-card input,body.teacher-locked .gate-card .gate-submit
 .plant.attacking svg{animation:attackPop .32s ease-out;}
 .zombie.hit svg{animation:hitFlash .3s ease-out;}
 .bullet{font-size:17px;z-index:12;filter:drop-shadow(0 0 5px rgba(255,255,255,.7));width:20px;height:20px;}
-/* ===== 奶娃桌面宠物（陪伴卡 / 作战卡通用） ===== */
-#naiwaPet{position:fixed;left:10px;top:10px;width:112px;height:150px;z-index:150;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35));will-change:left,top;transition:none;}
+/* ===== 奶娃桌面宠物 v2（NaiWaChatPet 高清素材，陪伴卡 / 作战卡通用） ===== */
+/* 关键：容器宽高比 118:234 ≈ 素材 260:515，object-fit:contain 保证完整显示不裁切 */
+#naiwaPet{position:fixed;left:10px;top:10px;width:118px;height:234px;z-index:150;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35));will-change:left,top,transform;transition:none;transform-origin:center bottom;}
 #naiwaPet.dragging{cursor:grabbing;}
-#naiwaPet img{width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;}
+#naiwaPet img{width:100%;height:100%;object-fit:contain;object-position:center bottom;pointer-events:none;display:block;}
 #naiwaPet.nw-belly img{animation:nwBelly 1s ease-out;}
 @keyframes nwBelly{0%{transform:scaleY(1)}25%{transform:scaleY(.62) scaleX(1.12)}55%{transform:scaleY(1.08) scaleX(.94)}100%{transform:scaleY(1)}}
 #naiwaPet.nw-tilt img{animation:nwTilt 1s ease-out;}
 @keyframes nwTilt{0%,100%{transform:rotate(0)}20%,70%{transform:rotate(-12deg) translateY(4px)}45%{transform:rotate(10deg)}}
 #naiwaPet.nw-attack img{animation:nwAtk .35s ease-out;}
 @keyframes nwAtk{0%{transform:scale(1)}40%{transform:scale(1.28) rotate(-10deg)}100%{transform:scale(1)}}
-.nw-mini{position:fixed;width:52px;height:52px;z-index:149;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3));will-change:left,top;}
-.nw-mini img{width:100%;height:100%;object-fit:contain;display:block;}
+/* 走路步伐：容器左右轻晃 + 上下颠簸（作用在 img，与容器 scaleX 翻转叠加互不干扰） */
+#naiwaPet.nw-walking img{animation:nwWalk .42s ease-in-out infinite;}
+@keyframes nwWalk{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-5px) rotate(3deg)}}
+.nw-mini{position:fixed;width:50px;height:100px;z-index:149;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3));will-change:left,top;}
+.nw-mini img{width:100%;height:100%;object-fit:contain;object-position:center bottom;display:block;}
 .entity.naiwa-battle{z-index:15;}
 .entity.naiwa-battle img{width:96%;height:96%;object-fit:contain;filter:drop-shadow(0 4px 3px rgba(0,0,0,.3));}
 .explosion{font-size:38px;z-index:20;animation:boom .38s ease-out forwards;}
@@ -2267,26 +2271,37 @@ function saveMusic() {
     .catch(() => { toast('音乐过大，已临时生效（刷新后可能丢失）', 'warn'); startMusic(); });
 }
 
-/* ================= 奶娃桌面宠物引擎（陪伴卡/作战卡通用） =================
-   素材来自 naiwa-pet 文件夹的 .nwp（实为 ZIP）逐帧动画，已压成 WebP。
-   交互：拖动惊恐 / 重力下落 / 上抛 / 碰边转向 / 走路悬停暂停 / 右贴边缩头 /
-   单击肚子凹陷 / 单击头部缩头歪脑 / 双击肚子捧腹大笑(可再点停止) /
-   双击头部三阶段(起势→愤怒→电话→炸开6只) / 眼睛跟随鼠标 / 久置入睡(笑倒→躺卧) /
+/* ================= 奶娃桌面宠物引擎 v2（NaiWaChatPet 高清素材） =================
+   素材：NaiWaChatPet 文件夹 30 种情绪逐帧动画，裁掉透明边压成 WebP(cp_*)。
+   完整交互：拖动惊恐 / 上抛 / 重力落地 / 碰边转向 / 悬停暂停 / 右贴边露头 /
+   单击头部晕眩 / 单击肚子凹陷 / 双击肚子捧腹大笑(再点停止) /
+   双击头部三阶段(蓄力→暴怒→收势→砰地炸开6只) / 朝向跟随鼠标 /
+   久置入睡(疲惫闭眼，鼠标靠近唤醒) /
    作战卡额外：乱逛碰到僵尸直接致死，累计3只后消失。                       */
 const NAIWA_IMG = {
-  idle: [0, 40, 80, 120].map(i => 'images/naiwa_idle_' + i + '.webp'),
-  walk: [0, 2, 4, 6].map(i => 'images/naiwa_walk_' + i + '.webp'),
-  dance: [0, 25, 50, 75].map(i => 'images/naiwa_dance_' + i + '.webp'),
-  look: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => 'images/naiwa_look_' + String(i).padStart(2, '0') + '.webp'),
-  rest: [0, 10, 20, 29].map(i => 'images/naiwa_rest_' + i + '.webp'),
-  head: 'images/naiwa_head.webp', fat: 'images/naiwa_fat.webp',
-  sad: 'images/naiwa_sad.webp', feed: 'images/naiwa_feed.webp',
-  dragScared: 'images/naiwa_drag_scared.webp', dragAway: 'images/naiwa_drag_away.webp', dragSide: 'images/naiwa_drag_side.webp',
-  seqReady: 'images/naiwa_seq_ready.webp', seqAngry: 'images/naiwa_seq_angry.webp', seqPhone: 'images/naiwa_seq_phone.webp',
-  belly: [1, 2, 3].map(i => 'images/naiwa_laugh_belly' + i + '.webp'),
-  sleep: 'images/naiwa_sleep.webp'
+  // 待机中性情绪（轮播呼吸）
+  idle: ['agree', 'focused', 'curious', 'proud', 'relieved', 'ponder', 'grateful', 'agree'].map(a => 'images/cp_' + a + '_00.webp'),
+  greet: 'images/cp_greet_00.webp',
+  walk: 'images/cp_agree_00.webp',                       // 走路用中性帧 + CSS 步伐
+  dizzy: 'images/cp_dizzy_00.webp',                      // 拖动/敲头：晕
+  cry: 'images/cp_crying_00.webp',                       // 上抛：哭
+  side: 'images/cp_embarrassed_00.webp',                 // 侧拖：害羞
+  look: 'images/cp_curious_00.webp',                     // 朝向鼠标时的好奇脸
+  belly: ['images/cp_cheer_00.webp', 'images/cp_celebrate_00.webp'], // 捧腹大笑
+  head: 'images/cp_dizzy_00.webp',                       // 敲头晕眩
+  sleep: 'images/cp_sad_09.webp',                        // 入睡定格（疲惫闭眼）
+  mini: 'images/cp_celebrate_00.webp'                    // 炸开的小奶娃
 };
-const NW = { W: 112, H: 150, GROUND: 0, GRAVITY: 2200, STAND_WALK: 2, IDLE_MS: 15000, LIFE_MS: 10 * 60 * 1000 };
+// 多帧序列（来自新素材的情绪动画）
+const CP_SEQ = {
+  angryIn:  Array.from({length: 8}, (_, i) => 'images/cp_angry_in_' + String(i).padStart(2, '0') + '.webp'),
+  angry:    Array.from({length: 10}, (_, i) => 'images/cp_angry_' + String(i).padStart(2, '0') + '.webp'),
+  angryOut: Array.from({length: 8}, (_, i) => 'images/cp_angry_out_' + String(i).padStart(2, '0') + '.webp'),
+  confused: Array.from({length: 12}, (_, i) => 'images/cp_confused_' + String(i).padStart(2, '0') + '.webp'),
+  sad:      Array.from({length: 10}, (_, i) => 'images/cp_sad_' + String(i).padStart(2, '0') + '.webp'),
+  dance:    ['images/cp_cheer_00.webp', 'images/cp_celebrate_00.webp', 'images/cp_excited_00.webp', 'images/cp_celebrate_00.webp']
+};
+const NW = { W: 116, H: 232, GROUND: 0, GRAVITY: 2200, STAND_WALK: 2, IDLE_MS: 15000, LIFE_MS: 10 * 60 * 1000 };
 let nw = null; // 当前宠物实例（同时只允许一只）
 function naiwaSound(kind) {
   try {
@@ -2295,6 +2310,31 @@ function naiwaSound(kind) {
   } catch (e) {}
 }
 function nwSetImg(src) { if (nw && nw.img && nw.img.getAttribute('src') !== src) nw.img.setAttribute('src', src); }
+function nwSetFlip(flip) { if (nw && nw.flip !== flip) { nw.flip = flip; nw.el.style.transform = flip ? 'scaleX(-1)' : ''; } }
+// 通用序列帧播放（走主循环 rAF，不额外开定时器）
+function nwPlay(frames, fps, loop, onDone) {
+  if (!nw) return;
+  nw.anim = { frames: frames || [], fps: fps || 8, loop: !!loop, idx: -1, acc: 0, onDone: onDone || null };
+  nwAnimStep(0);
+}
+function nwAnimStep(dt) {
+  if (!nw || !nw.anim) return;
+  const a = nw.anim;
+  if (!a.frames.length) return;
+  a.acc += dt;
+  const per = 1 / a.fps;
+  let changed = false;
+  while (a.acc >= per) {
+    a.acc -= per; a.idx++;
+    if (a.idx >= a.frames.length) {
+      if (a.loop) a.idx = 0;
+      else { a.idx = a.frames.length - 1; const cb = a.onDone; nw.anim = null; if (cb) cb(); return; }
+    }
+    changed = true;
+  }
+  if (changed || a.idx < 0) { if (a.idx < 0) a.idx = 0; nwSetImg(a.frames[a.idx]); }
+}
+function nwStopAnim() { if (nw) nw.anim = null; }
 
 // 召唤：battle=true 为作战卡（碰僵尸致死），否则为陪伴卡（陪伴10分钟）
 function naiwaSpawn(battle) {
@@ -2302,22 +2342,25 @@ function naiwaSpawn(battle) {
   NW.GROUND = Math.max(120, window.innerHeight - NW.H - 8);
   let el = document.getElementById('naiwaPet');
   if (!el) { el = document.createElement('div'); el.id = 'naiwaPet'; document.body.appendChild(el); }
-  el.className = ''; el.style.display = '';
+  el.className = ''; el.style.display = ''; el.style.transform = '';
   el.innerHTML = '<img src="' + NAIWA_IMG.idle[0] + '" alt="奶娃">';
   nw = {
     el, img: el.querySelector('img'), battle: !!battle,
     x: window.innerWidth * .5, y: NW.GROUND, vx: 0, vy: 0,
-    mode: 'idle',                 // idle | walk | drag | fall | throw | edge | sleep | explode | seq
-    frame: 0, tick: 0, dir: (Math.random() < .5 ? -1 : 1),
+    mode: 'idle',                 // idle | walk | drag | fall | throw | edge | sleep | seq | explode | laugh
+    frame: 0, tick: 0, dir: (Math.random() < .5 ? -1 : 1), flip: false,
+    anim: null,
     dragging: false, dragOffX: 0, dragOffY: 0, lastMouseX: 0, lastMouseY: 0, dragVX: 0, dragVY: 0, lastDragT: 0,
-    hover: false, hidden: false,  // hidden=右贴边缩头
+    hover: false, hidden: false,  // hidden=右贴边露头
     lastAct: Date.now(), expireAt: Date.now() + NW.LIFE_MS,
     killsLeft: battle ? 3 : 0, huntCd: 0,
-    seqStage: 0, seqTimer: null, laughTimer: null,
+    seqStage: 0, seqTimer: null,
     sleepT: 0, miniEls: [], raf: 0, lastTs: 0, alive: true
   };
   bindNaiwaEvents();
   naiwaSound('laugh');
+  nwPlay(CP_SEQ.confused, 8, false, () => { if (nw && nw.mode === 'greet') { nw.mode = 'idle'; nwSetImg(NAIWA_IMG.greet); nwPlay(NAIWA_IMG.idle, 1.1, true); } });
+  nw.mode = 'greet';
   nw.lastTs = performance.now(); nw.raf = requestAnimationFrame(naiwaLoop);
   toast(battle ? '🐸 奶娃作战卡已召唤！它乱逛时碰到的前 3 只僵尸会倒下' : '🐸 奶娃来陪你啦，陪伴 10 分钟！');
   return nw;
@@ -2332,7 +2375,7 @@ function naiwaDestroy() {
   if (!nw) return;
   nw.alive = false;
   if (nw.raf) cancelAnimationFrame(nw.raf);
-  clearTimeout(nw.seqTimer); clearInterval(nw.laughTimer);
+  clearTimeout(nw.seqTimer);
   nw.miniEls.forEach(m => m.el.remove()); nw.miniEls = [];
   try { nw.el.remove(); } catch (e) {}
   nw = null;
@@ -2351,6 +2394,7 @@ function nwTouch() { if (nw) nw.lastAct = Date.now(); }
 function nwWake() {
   if (!nw || nw.mode !== 'sleep') return;
   nw.mode = 'idle'; nw.sleepT = 0; nw.frame = 0; nwTouch();
+  nwPlay(NAIWA_IMG.idle, 1.1, true); nwSetImg(NAIWA_IMG.greet);
 }
 function nwOnDown(e) {
   if (!nw || e.button !== 0) return;
@@ -2362,12 +2406,12 @@ function nwOnDown(e) {
   nw.lastMouseX = e.clientX; nw.lastMouseY = e.clientY; nw.lastDragT = performance.now();
   nw.dragVX = 0; nw.dragVY = 0; nw.vx = 0; nw.vy = 0;
   nw.el.classList.add('dragging');
-  if (!nw.hidden) { nw.mode = 'drag'; nwSetImg(NAIWA_IMG.dragScared); }
+  if (!nw.hidden) { nw.mode = 'drag'; nwStopAnim(); nwSetImg(NAIWA_IMG.dizzy); }
 }
 function nwOnMove(e) {
   if (!nw) return;
   const cx = nw.x + NW.W / 2, cy = nw.y + NW.H / 2;
-  nw.hover = Math.abs(e.clientX - cx) < NW.W / 2 + 6 && Math.abs(e.clientY - cy) < NW.H / 2 + 6;
+  nw.hover = Math.abs(e.clientX - cx) < NW.W / 2 + 8 && Math.abs(e.clientY - cy) < NW.H / 2 + 8;
   if (nw.hover) nwWake();
   if (!nw.dragging) return;
   const now = performance.now(), dt = Math.max(1, now - nw.lastDragT) / 1000;
@@ -2378,50 +2422,50 @@ function nwOnMove(e) {
   nw.x = Math.max(0, Math.min(window.innerWidth - NW.W, e.clientX - nw.dragOffX));
   nw.y = Math.max(0, Math.min(window.innerHeight - NW.H, e.clientY - nw.dragOffY));
   nw.el.classList.remove('nw-tilt', 'nw-belly');
-  if (dy < -6) nwSetImg(NAIWA_IMG.dragAway);       // 快速上甩：惊恐
-  else if (dx !== 0) nwSetImg(NAIWA_IMG.dragSide); // 侧向拖动
-  else nwSetImg(NAIWA_IMG.dragScared);
+  if (dy < -6) nwSetImg(NAIWA_IMG.cry);        // 快速上甩：吓哭
+  else if (dx !== 0) nwSetImg(NAIWA_IMG.side); // 侧向拖动：害羞
+  else nwSetImg(NAIWA_IMG.dizzy);
   nwTouch();
 }
 function nwOnUp(e) {
   if (!nw || !nw.dragging) return;
-  nw.dragging = false; nw.el.classList.remove('dragging');
+  nw.dragging = false; nw.el.classList.remove('dragging'); nwStopAnim();
   const rightEdge = window.innerWidth - NW.W - 6;
-  // 右贴边隐藏：拖到最右缘松手 → 斜靠缩头，只露头
+  // 右贴边露头：拖到最右缘松手 → 缩到屏幕外只露头
   if (nw.x >= rightEdge - 6) {
-    nw.hidden = true; nw.mode = 'idle'; nw.vx = 0; nw.vy = 0;
-    nwSetImg(NAIWA_IMG.head);
-    nw.el.style.left = (window.innerWidth - 40) + 'px';
-    nw.x = window.innerWidth - 40;
+    nw.hidden = true; nw.mode = 'edge'; nw.vx = 0; nw.vy = 0;
+    nwSetImg(NAIWA_IMG.look);
+    nw.el.style.left = (window.innerWidth - 46) + 'px';
+    nw.x = window.innerWidth - 46;
     nwTouch(); return;
   }
-  // 快速上抛：松手时竖直速度向上够大 → 抛上天，惊恐飞起再落下
+  // 快速上抛：松手时竖直速度向上够大 → 抛上天再落下
   if (nw.dragVY < -680) {
     nw.mode = 'throw'; nw.vy = nw.dragVY; nw.vx = nw.dragVX * .6;
-    nwSetImg(NAIWA_IMG.dragScared); naiwaSound('cry');
+    nwSetImg(NAIWA_IMG.cry); naiwaSound('cry');
   } else {
     nw.mode = 'fall'; nw.vy = 0; nw.vx = nw.dragVX * .4;
   }
   nwTouch();
 }
 function nwOnClick(e) {
-  if (!nw || nw.dragging || nw.hidden) return; // 贴边隐藏时除拖动外不触发任何动作
+  if (!nw || nw.dragging || nw.hidden) return; // 贴边露头时除拖动外不触发动作
   nwTouch(); nwWake();
   const r = nw.el.getBoundingClientRect();
   const topHalf = (e.clientY - r.top) < r.height * .45;
   // 大笑中：再次单击停止
-  if (nw.laughTimer) { clearInterval(nw.laughTimer); nw.laughTimer = null; nw.mode = 'idle'; nw.frame = 0; return; }
-  // 三阶段表演中：单击当前动作图推进下一招
+  if (nw.mode === 'laugh') { nwStopAnim(); nw.mode = 'idle'; nwPlay(NAIWA_IMG.idle, 1.1, true); return; }
+  // 三阶段表演中：单击推进下一招
   if (nw.mode === 'seq') { nwSeqAdvance(); return; }
   if (nw.mode === 'explode') return;
   if (topHalf) {
-    // 单击头部：缩头歪脑
-    nw.mode = 'idle'; nwSetImg(NAIWA_IMG.head);
+    // 单击头部：晕眩歪脑
+    nw.mode = 'idle'; nwStopAnim(); nwSetImg(NAIWA_IMG.head);
     nw.el.classList.remove('nw-tilt'); void nw.el.offsetWidth; nw.el.classList.add('nw-tilt');
     setTimeout(() => { if (nw) nw.el.classList.remove('nw-tilt'); }, 1000);
   } else {
     // 单击肚子：凹一下再弹起
-    nwSetImg(NAIWA_IMG.idle[0]);
+    nwStopAnim(); nwSetImg(NAIWA_IMG.idle[0]);
     nw.el.classList.remove('nw-belly'); void nw.el.offsetWidth; nw.el.classList.add('nw-belly');
     setTimeout(() => { if (nw) nw.el.classList.remove('nw-belly'); }, 1000);
   }
@@ -2432,65 +2476,63 @@ function nwOnDblClick(e) {
   const r = nw.el.getBoundingClientRect();
   const topHalf = (e.clientY - r.top) < r.height * .45;
   if (topHalf) {
-    // 双击头部：三阶段表演（起势→愤怒→电话→炸开），当前动作图双击可推进
+    // 双击头部：三阶段表演（蓄力→暴怒→收势→炸开），表演中单击可推进
     if (nw.mode === 'seq') { nwSeqAdvance(); return; }
     nw.mode = 'seq'; nw.seqStage = 0; nwSeqShow();
   } else {
     // 双击肚子：捧腹大笑并播放笑声（再次单击由 nwOnClick 停止）
-    if (nw.laughTimer) return;
-    nw.mode = 'idle'; nwSetImg(NAIWA_IMG.belly[0]);
-    naiwaSound('laugh');
-    let bf = 0;
-    nw.laughTimer = setInterval(() => {
-      if (!nw || !nw.laughTimer) return;
-      bf = (bf + 1) % NAIWA_IMG.belly.length; nwSetImg(NAIWA_IMG.belly[bf]);
-    }, 320);
+    if (nw.mode === 'laugh') return;
+    nw.mode = 'laugh'; nwPlay(NAIWA_IMG.belly, 3.2, true); naiwaSound('laugh');
   }
 }
 function nwSeqShow() {
   if (!nw) return;
-  const imgs = [NAIWA_IMG.seqReady, NAIWA_IMG.seqAngry, NAIWA_IMG.seqPhone];
-  nwSetImg(imgs[Math.min(nw.seqStage, 2)]);
+  nwSetFlip(false);
+  if (nw.seqStage === 0) nwPlay(CP_SEQ.angryIn, 12, false, () => { if (nw && nw.mode === 'seq' && nw.seqStage === 0) nwSeqAdvance(); });
+  else if (nw.seqStage === 1) { nwPlay(CP_SEQ.angry, 16, false, () => { if (nw && nw.mode === 'seq' && nw.seqStage === 1) nwSeqAdvance(); }); naiwaSound('cry'); }
+  else if (nw.seqStage === 2) nwPlay(CP_SEQ.angryOut, 18, false, () => {
+    if (nw && nw.mode === 'seq') { clearTimeout(nw.seqTimer); nw.seqTimer = setTimeout(() => { if (nw) nwExplode(); }, 700); }
+  });
 }
 function nwSeqAdvance() {
-  if (!nw) return;
+  if (!nw || nw.mode !== 'seq') return;
   nw.seqStage++;
   if (nw.seqStage <= 2) { nwSeqShow(); return; }
-  // 第三阶段电话后 1 秒「砰」地炸开成 6 只小奶蛙
   clearTimeout(nw.seqTimer);
-  nw.seqTimer = setTimeout(() => { if (nw) nwExplode(); }, 1000);
+  nw.seqTimer = setTimeout(() => { if (nw) nwExplode(); }, 500);
 }
 function nwExplode() {
   if (!nw) return;
-  nw.mode = 'explode';
+  nw.mode = 'explode'; nwStopAnim();
   naiwaSound('cry');
   nw.el.style.display = 'none';
   for (let i = 0; i < 6; i++) {
     const m = document.createElement('div'); m.className = 'nw-mini';
-    m.innerHTML = '<img src="' + NAIWA_IMG.dance[0] + '" alt="奶娃">';
+    m.innerHTML = '<img src="' + NAIWA_IMG.mini + '" alt="奶娃">';
     document.body.appendChild(m);
     const ang = (Math.PI * 2 / 6) * i;
     const sp = 260 + Math.random() * 180;
     nw.miniEls.push({
       el: m, x: nw.x + NW.W / 2, y: nw.y + NW.H / 2,
       vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 220,
-      landed: false, frame: Math.floor(Math.random() * 4), ft: 0
+      landed: false, frame: i % CP_SEQ.dance.length, ft: 0
     });
   }
   setTimeout(() => {
     nw.miniEls.forEach(m => m.el.remove()); nw.miniEls = [];
     if (nw && nw.alive) {
       nw.el.style.display = ''; nw.mode = 'idle'; nw.seqStage = 0; nw.frame = 0;
+      nwSetFlip(false);
       nw.x = Math.max(0, Math.min(window.innerWidth - NW.W, window.innerWidth / 2 - NW.W / 2));
-      nw.y = NW.GROUND; nwTouch();
+      nw.y = NW.GROUND; nwTouch(); nwPlay(NAIWA_IMG.idle, 1.1, true);
     }
   }, 4200);
 }
 
-/* ---- 主循环：物理 / 走路 / 睡觉 / 眼睛跟随 / 作战碰僵尸 ---- */
+/* ---- 主循环：物理 / 走路 / 睡觉 / 朝向 / 作战碰僵尸 ---- */
 function nwRect() {
   if (!nw) return null;
-  return { l: nw.x + 14, r: nw.x + NW.W - 14, t: nw.y + 20, b: nw.y + NW.H - 6 };
+  return { l: nw.x + 20, r: nw.x + NW.W - 20, t: nw.y + 26, b: nw.y + NW.H - 8 };
 }
 function nwNearestZombie() {
   if (!lawn || !state.zombies.length) return null;
@@ -2507,12 +2549,6 @@ function nwNearestZombie() {
   }
   return best;
 }
-function nwLookIndex() {
-  if (!nw || window.__nwMouseX == null) return 5;
-  const cx = nw.x + NW.W / 2, cy = nw.y + NW.H / 2;
-  const ang = Math.atan2(window.__nwMouseY - cy, window.__nwMouseX - cx);
-  return Math.max(0, Math.min(10, Math.round((ang + Math.PI) / (2 * Math.PI) * 10)));
-}
 function naiwaLoop(ts) {
   if (!nw || !nw.alive) return;
   const dt = Math.min(.04, (ts - nw.lastTs) / 1000 || 0); nw.lastTs = ts;
@@ -2522,17 +2558,18 @@ function naiwaLoop(ts) {
   // 寿命到期自动消失
   if (now > nw.expireAt) { naiwaSound('cry'); toast('奶娃陪伴结束，自动消失啦'); naiwaDestroy(); return; }
 
-  // 右贴边隐藏：只露头，除拖动外不触发任何动作
+  // 右贴边露头：缩到屏幕外只露头，除拖动外不触发任何动作
   if (nw.hidden) {
-    nw.el.style.left = (window.innerWidth - 40) + 'px';
+    nw.el.style.left = (window.innerWidth - 46) + 'px';
     nw.el.style.top = (window.innerHeight - NW.H - 8) + 'px';
     nw.raf = requestAnimationFrame(naiwaLoop); return;
   }
-  // 拖动中：位置由事件更新，仅维持小奶蛙动画
-  const frozen = nw.dragging || nw.mode === 'seq' || nw.mode === 'explode' || nw.laughTimer || nw.mode === 'sleep';
+  // 序列帧播放推进（待机呼吸/大笑/三阶段/入睡）
+  if (nw.anim) nwAnimStep(dt);
+  const frozen = nw.dragging || nw.mode === 'seq' || nw.mode === 'explode' || nw.mode === 'laugh' || nw.mode === 'sleep' || nw.mode === 'greet';
 
   if (!frozen) {
-    // 作战卡：朝最近僵尸游走（乱逛中自然碰到），碰到的直接致死
+    // 作战卡：朝最近僵尸游走，竖直方向靠近僵尸所在行
     if (nw.battle && state.running && state.zombies && state.zombies.length) {
       const target = nwNearestZombie();
       if (target) {
@@ -2540,13 +2577,11 @@ function naiwaLoop(ts) {
           const cx = nw.x + NW.W / 2;
           if (Math.abs(target.zx - cx) > 3) nw.dir = target.zx > cx ? 1 : -1;
           nw.mode = 'walk';
-          // 让奶娃在竖直方向也靠近僵尸所在的行（草坪上的真实位置）
           const targetY = Math.max(0, Math.min(window.innerHeight - NW.H, target.zy - NW.H / 2));
           nw.y += Math.max(-140 * dt, Math.min(140 * dt, targetY - nw.y));
         }
       }
     }
-
     // 物理：重力下落 / 抛出，落地站稳
     if (nw.mode === 'throw' || nw.mode === 'fall') {
       nw.vy += NW.GRAVITY * dt; nw.x += nw.vx * dt; nw.y += nw.vy * dt;
@@ -2554,31 +2589,32 @@ function naiwaLoop(ts) {
       if (nw.x > window.innerWidth - NW.W) { nw.x = window.innerWidth - NW.W; nw.vx = -Math.abs(nw.vx) * .55; nw.dir = -1; }
       if (nw.y >= NW.GROUND) {
         nw.y = NW.GROUND;
-        if (nw.vy > 260) { nw.vy = -nw.vy * .3; naiwaSound('cry'); }       // 重力落地小反弹
-        else { nw.vy = 0; nw.mode = 'walk'; nw.standWalk = NW.STAND_WALK; } // 站稳后走两步
+        if (nw.vy > 260) { nw.vy = -nw.vy * .3; naiwaSound('cry'); }
+        else { nw.vy = 0; nw.mode = 'walk'; nw.standWalk = NW.STAND_WALK; }
       }
-      nwSetImg(NAIWA_IMG.dragScared); // 抛出/下落保持惊恐
+      nwSetImg(NAIWA_IMG.cry); nw.el.classList.add('nw-walking');
     }
     // 走路：碰边缘自动转向；鼠标悬停则停下
     else if (nw.mode === 'walk') {
-      if (nw.hover) { /* 走路时鼠标放身上：停下不走 */ }
+      if (nw.hover) { nw.el.classList.remove('nw-walking'); }
       else {
+        nw.el.classList.add('nw-walking');
         nw.x += nw.dir * 78 * dt;
         if (nw.x <= 0) { nw.x = 0; nw.dir = 1; }
         if (nw.x >= window.innerWidth - NW.W) { nw.x = window.innerWidth - NW.W; nw.dir = -1; }
-        nw.frame = (nw.frame + 1) % NAIWA_IMG.walk.length;
-        nwSetImg(NAIWA_IMG.walk[nw.frame]);
-        if (!nw.battle) { // 陪伴卡走两步就停；作战卡持续游走找僵尸
+        nwSetImg(NAIWA_IMG.walk);
+        if (!nw.battle) {
           nw.standWalk -= dt;
-          if (nw.standWalk <= 0) { nw.mode = 'idle'; nw.frame = 0; }
+          if (nw.standWalk <= 0) { nw.mode = 'idle'; nw.el.classList.remove('nw-walking'); nwPlay(NAIWA_IMG.idle, 1.1, true); }
         }
         nwTouch();
       }
     }
-    // 待机：眼睛跟随鼠标方向，身体用 idle 帧轻微呼吸
+    // 待机：朝向跟随鼠标（水平翻转）+ 呼吸动画
     else if (nw.mode === 'idle') {
-      if (nw.tick % 8 === 0) nwSetImg(NAIWA_IMG.look[nwLookIndex()]);
-      else if (nw.tick % 40 === 0) nwSetImg(NAIWA_IMG.idle[nw.frame++ % NAIWA_IMG.idle.length]);
+      nw.el.classList.remove('nw-walking');
+      if (window.__nwMouseX != null) nwSetFlip(window.__nwMouseX < nw.x + NW.W / 2 - 12);
+      if (!nw.anim) nwPlay(NAIWA_IMG.idle, 1.1, true);
     }
   }
 
@@ -2605,34 +2641,32 @@ function naiwaLoop(ts) {
     }
   }
 
-  // 久置入睡：先笑倒(rest)再定格躺卧(sleep)，鼠标靠近由 nwOnMove 唤醒
-  if (nw.mode === 'idle' && now - nw.lastAct > NW.IDLE_MS && !nw.laughTimer) { nw.mode = 'sleep'; nw.sleepT = 0; }
-  if (nw.mode === 'sleep') {
-    nw.sleepT += dt;
-    const seq = NAIWA_IMG.rest;
-    const fi = Math.min(seq.length - 1, Math.floor(nw.sleepT / .35));
-    nwSetImg(fi < seq.length ? seq[fi] : NAIWA_IMG.sleep);
+  // 久置入睡：疲惫动画(sad)后定格闭眼，鼠标靠近由 nwOnMove 唤醒
+  if ((nw.mode === 'idle' || nw.mode === 'greet') && now - nw.lastAct > NW.IDLE_MS && !nw.dragging) {
+    nw.mode = 'sleep'; nw.sleepT = 0; nwStopAnim(); nwSetFlip(false);
+    nwPlay(CP_SEQ.sad, 6, false, () => { if (nw && nw.mode === 'sleep') nwSetImg(NAIWA_IMG.sleep); });
   }
+  if (nw.mode === 'sleep') nw.sleepT += dt;
 
   if (!nw.dragging) { nw.el.style.left = nw.x + 'px'; nw.el.style.top = nw.y + 'px'; }
 
-  // 炸开的小奶蛙：飞散 → 落地 → 跳舞
+  // 炸开的小奶娃：飞散 → 落地 → 跳舞
   if (nw.miniEls.length) {
     for (const m of nw.miniEls) {
       if (!m.landed) {
         m.vy += NW.GRAVITY * .8 * dt; m.x += m.vx * dt; m.y += m.vy * dt;
         if (m.x < 0) { m.x = 0; m.vx *= -.5; }
-        if (m.x > window.innerWidth - 52) { m.x = window.innerWidth - 52; m.vx *= -.5; }
-        if (m.y >= window.innerHeight - 52) { m.y = window.innerHeight - 52; m.landed = true; }
+        if (m.x > window.innerWidth - 50) { m.x = window.innerWidth - 50; m.vx *= -.5; }
+        if (m.y >= window.innerHeight - 100) { m.y = window.innerHeight - 100; m.landed = true; }
       } else {
-        m.ft += dt; if (m.ft > .3) { m.ft = 0; m.frame = (m.frame + 1) % NAIWA_IMG.dance.length; m.el.querySelector('img').setAttribute('src', NAIWA_IMG.dance[m.frame]); }
+        m.ft += dt; if (m.ft > .28) { m.ft = 0; m.frame = (m.frame + 1) % CP_SEQ.dance.length; m.el.querySelector('img').setAttribute('src', CP_SEQ.dance[m.frame]); }
       }
       m.el.style.left = m.x + 'px'; m.el.style.top = m.y + 'px';
     }
   }
   nw.raf = requestAnimationFrame(naiwaLoop);
 }
-// 记录全局鼠标位置，供眼睛跟随使用（即使鼠标不在奶娃身上）
+// 记录全局鼠标位置，供朝向跟随使用（即使鼠标不在奶娃身上）
 document.addEventListener('mousemove', function (e) { window.__nwMouseX = e.clientX; window.__nwMouseY = e.clientY; });
 /* ================= 图鉴 ================= */
 // 道具图鉴数据：图标 + 名称 + 介绍（点击道具卡片显示详情）
