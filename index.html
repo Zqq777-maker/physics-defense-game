@@ -114,14 +114,20 @@ body.teacher-locked .gate-card input,body.teacher-locked .gate-card .gate-submit
 .plant.attacking svg{animation:attackPop .32s ease-out;}
 .zombie.hit svg{animation:hitFlash .3s ease-out;}
 .bullet{font-size:17px;z-index:12;filter:drop-shadow(0 0 5px rgba(255,255,255,.7));width:20px;height:20px;}
-/* 奶娃桌宠：屏幕右侧陪伴；奶娃作战：草坪上随机攻击僵尸 */
-#naiwaPet{position:fixed;right:10px;bottom:18px;width:96px;height:140px;z-index:150;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35));animation:naiwaBob 1.6s ease-in-out infinite;}
-#naiwaPet img{width:100%;height:100%;object-fit:contain;}
-@keyframes naiwaBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+/* ===== 奶娃桌面宠物（陪伴卡 / 作战卡通用） ===== */
+#naiwaPet{position:fixed;left:10px;top:10px;width:112px;height:150px;z-index:150;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35));will-change:left,top;transition:none;}
+#naiwaPet.dragging{cursor:grabbing;}
+#naiwaPet img{width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;}
+#naiwaPet.nw-belly img{animation:nwBelly 1s ease-out;}
+@keyframes nwBelly{0%{transform:scaleY(1)}25%{transform:scaleY(.62) scaleX(1.12)}55%{transform:scaleY(1.08) scaleX(.94)}100%{transform:scaleY(1)}}
+#naiwaPet.nw-tilt img{animation:nwTilt 1s ease-out;}
+@keyframes nwTilt{0%,100%{transform:rotate(0)}20%,70%{transform:rotate(-12deg) translateY(4px)}45%{transform:rotate(10deg)}}
+#naiwaPet.nw-attack img{animation:nwAtk .35s ease-out;}
+@keyframes nwAtk{0%{transform:scale(1)}40%{transform:scale(1.28) rotate(-10deg)}100%{transform:scale(1)}}
+.nw-mini{position:fixed;width:52px;height:52px;z-index:149;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3));will-change:left,top;}
+.nw-mini img{width:100%;height:100%;object-fit:contain;display:block;}
 .entity.naiwa-battle{z-index:15;}
 .entity.naiwa-battle img{width:96%;height:96%;object-fit:contain;filter:drop-shadow(0 4px 3px rgba(0,0,0,.3));}
-.entity.naiwa-battle.attack img{animation:naiwaAtk .35s ease-out;}
-@keyframes naiwaAtk{0%{transform:scale(1)}40%{transform:scale(1.25) rotate(-8deg)}100%{transform:scale(1)}}
 .explosion{font-size:38px;z-index:20;animation:boom .38s ease-out forwards;}
 .particle{position:absolute;width:7px;height:7px;border-radius:50%;z-index:18;pointer-events:none;animation:fly .45s ease-out forwards;}
 @keyframes idleBob{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-4px) rotate(1.2deg)}}
@@ -1573,26 +1579,6 @@ function tick(ts) {
   const dt = Math.min(.05, (ts - state.lastTs) / 1000 || 0); state.lastTs = ts;
   const now = performance.now();
 
-  // 奶娃作战卡：随机攻击僵尸（每 1.1 秒击杀 1 只，共 3 只后消失）
-  if (state.naiwaBattle && state.running) {
-    const nb = state.naiwaBattle;
-    nb.cd -= dt;
-    if (nb.cd <= 0 && state.zombies.length) {
-      const target = state.zombies[Math.floor(Math.random() * state.zombies.length)];
-      if (target) {
-        target.hp = 0; target.lastHit = now;
-        nb.el.classList.add('attack'); setTimeout(() => { if (nb.el) nb.el.classList.remove('attack'); }, 350);
-        particle(target.x, target.row * 20 + 10, '#ffd54f');
-        naiwaSound('cry');
-        nb.killsLeft--; nb.cd = 1.1;
-        if (nb.killsLeft <= 0) {
-          if (nb.el && nb.el.remove) nb.el.remove();
-          state.naiwaBattle = null;
-          toast('奶娃完成攻击，消失啦');
-        }
-      }
-    }
-  }
   // 植物开火
   for (const p of state.plants) {
     if (!p.def.dmg || p.def.atk <= 0) continue;
@@ -2281,54 +2267,373 @@ function saveMusic() {
     .catch(() => { toast('音乐过大，已临时生效（刷新后可能丢失）', 'warn'); startMusic(); });
 }
 
-/* ================= 奶娃道具 ================= */
+/* ================= 奶娃桌面宠物引擎（陪伴卡/作战卡通用） =================
+   素材来自 naiwa-pet 文件夹的 .nwp（实为 ZIP）逐帧动画，已压成 WebP。
+   交互：拖动惊恐 / 重力下落 / 上抛 / 碰边转向 / 走路悬停暂停 / 右贴边缩头 /
+   单击肚子凹陷 / 单击头部缩头歪脑 / 双击肚子捧腹大笑(可再点停止) /
+   双击头部三阶段(起势→愤怒→电话→炸开6只) / 眼睛跟随鼠标 / 久置入睡(笑倒→躺卧) /
+   作战卡额外：乱逛碰到僵尸直接致死，累计3只后消失。                       */
 const NAIWA_IMG = {
   idle: [0, 40, 80, 120].map(i => 'images/naiwa_idle_' + i + '.webp'),
   walk: [0, 2, 4, 6].map(i => 'images/naiwa_walk_' + i + '.webp'),
   dance: [0, 25, 50, 75].map(i => 'images/naiwa_dance_' + i + '.webp'),
+  look: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => 'images/naiwa_look_' + String(i).padStart(2, '0') + '.webp'),
+  rest: [0, 10, 20, 29].map(i => 'images/naiwa_rest_' + i + '.webp'),
   head: 'images/naiwa_head.webp', fat: 'images/naiwa_fat.webp',
-  sad: 'images/naiwa_sad.webp', feed: 'images/naiwa_feed.webp'
+  sad: 'images/naiwa_sad.webp', feed: 'images/naiwa_feed.webp',
+  dragScared: 'images/naiwa_drag_scared.webp', dragAway: 'images/naiwa_drag_away.webp', dragSide: 'images/naiwa_drag_side.webp',
+  seqReady: 'images/naiwa_seq_ready.webp', seqAngry: 'images/naiwa_seq_angry.webp', seqPhone: 'images/naiwa_seq_phone.webp',
+  belly: [1, 2, 3].map(i => 'images/naiwa_laugh_belly' + i + '.webp'),
+  sleep: 'images/naiwa_sleep.webp'
 };
-let naiwaPetTimer = null, naiwaPetFrames = null, naiwaPetExpire = null;
+const NW = { W: 112, H: 150, GROUND: 0, GRAVITY: 2200, STAND_WALK: 2, IDLE_MS: 15000, LIFE_MS: 10 * 60 * 1000 };
+let nw = null; // 当前宠物实例（同时只允许一只）
 function naiwaSound(kind) {
   try {
     const url = kind === 'cry' ? 'images/naiwa_cry.wav' : 'images/naiwa_laugh.wav';
-    const a = new Audio(url); a.volume = .5; a.play().catch(() => {});
+    const a = new Audio(url); a.volume = .55; a.play().catch(() => {});
   } catch (e) {}
 }
-// 奶娃宠物卡：屏幕旁陪伴 10 分钟，之后消失
-function useNaiwaPet() {
-  if (naiwaPetExpire) { toast('奶娃已经在陪你啦', 'warn'); return; }
+function nwSetImg(src) { if (nw && nw.img && nw.img.getAttribute('src') !== src) nw.img.setAttribute('src', src); }
+
+// 召唤：battle=true 为作战卡（碰僵尸致死），否则为陪伴卡（陪伴10分钟）
+function naiwaSpawn(battle) {
+  if (nw) naiwaDestroy();
+  NW.GROUND = Math.max(120, window.innerHeight - NW.H - 8);
   let el = document.getElementById('naiwaPet');
   if (!el) { el = document.createElement('div'); el.id = 'naiwaPet'; document.body.appendChild(el); }
-  let fi = 0;
+  el.className = ''; el.style.display = '';
   el.innerHTML = '<img src="' + NAIWA_IMG.idle[0] + '" alt="奶娃">';
+  nw = {
+    el, img: el.querySelector('img'), battle: !!battle,
+    x: window.innerWidth * .5, y: NW.GROUND, vx: 0, vy: 0,
+    mode: 'idle',                 // idle | walk | drag | fall | throw | edge | sleep | explode | seq
+    frame: 0, tick: 0, dir: (Math.random() < .5 ? -1 : 1),
+    dragging: false, dragOffX: 0, dragOffY: 0, lastMouseX: 0, lastMouseY: 0, dragVX: 0, dragVY: 0, lastDragT: 0,
+    hover: false, hidden: false,  // hidden=右贴边缩头
+    lastAct: Date.now(), expireAt: Date.now() + NW.LIFE_MS,
+    killsLeft: battle ? 3 : 0, huntCd: 0,
+    seqStage: 0, seqTimer: null, laughTimer: null,
+    sleepT: 0, miniEls: [], raf: 0, lastTs: 0, alive: true
+  };
+  bindNaiwaEvents();
   naiwaSound('laugh');
-  naiwaPetFrames = setInterval(() => {
-    fi = (fi + 1) % NAIWA_IMG.idle.length;
-    el.innerHTML = '<img src="' + NAIWA_IMG.idle[fi] + '" alt="奶娃">';
-  }, 900);
-  naiwaPetExpire = setTimeout(() => {
-    clearInterval(naiwaPetFrames); naiwaPetFrames = null;
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-    if (naiwaSound) naiwaSound('cry');
-    naiwaPetExpire = null;
-    toast('奶娃陪伴结束，十分钟后自动消失');
-  }, 10 * 60 * 1000);
-  toast('🐸 奶娃来陪你啦，陪伴 10 分钟！');
+  nw.lastTs = performance.now(); nw.raf = requestAnimationFrame(naiwaLoop);
+  toast(battle ? '🐸 奶娃作战卡已召唤！它乱逛时碰到的前 3 只僵尸会倒下' : '🐸 奶娃来陪你啦，陪伴 10 分钟！');
+  return nw;
 }
-// 奶娃作战卡：上场随机攻击 3 个僵尸，打死 3 个后消失
+function useNaiwaPet() { naiwaSpawn(false); }
 function useNaiwaBattle() {
-  if (!state.running) { toast('进入游戏后使用奶娃作战卡', 'warn'); return; }
-  if (state.naiwaBattle) { toast('奶娃已经在场上了', 'warn'); return; }
-  if (!lawn) { toast('战场未就绪', 'warn'); return; }
-  const row = Math.floor(Math.random() * 5);
-  const el = makeEntity('naiwa-battle', '<img src="' + NAIWA_IMG.walk[0] + '" alt="奶娃">', row, 8);
-  const nb = { el, killsLeft: 3, cd: 0, frame: 0 };
-  state.naiwaBattle = nb;
-  naiwaSound('laugh');
-  toast('🐸 奶娃上场！将随机攻击 3 个僵尸');
+  // 作战卡同样召唤完整桌宠；需在游戏中才碰得到僵尸
+  if (!state.running) toast('提示：进入游戏关卡后，奶娃就能碰倒僵尸啦', 'warn');
+  naiwaSpawn(true);
 }
+function naiwaDestroy() {
+  if (!nw) return;
+  nw.alive = false;
+  if (nw.raf) cancelAnimationFrame(nw.raf);
+  clearTimeout(nw.seqTimer); clearInterval(nw.laughTimer);
+  nw.miniEls.forEach(m => m.el.remove()); nw.miniEls = [];
+  try { nw.el.remove(); } catch (e) {}
+  nw = null;
+}
+
+/* ---- 交互事件 ---- */
+function bindNaiwaEvents() {
+  const el = nw.el;
+  el.addEventListener('mousedown', nwOnDown);
+  document.addEventListener('mousemove', nwOnMove);
+  document.addEventListener('mouseup', nwOnUp);
+  el.addEventListener('click', nwOnClick);
+  el.addEventListener('dblclick', nwOnDblClick);
+}
+function nwTouch() { if (nw) nw.lastAct = Date.now(); }
+function nwWake() {
+  if (!nw || nw.mode !== 'sleep') return;
+  nw.mode = 'idle'; nw.sleepT = 0; nw.frame = 0; nwTouch();
+}
+function nwOnDown(e) {
+  if (!nw || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  nwTouch(); nwWake();
+  if (nw.mode === 'seq' || nw.mode === 'explode') return; // 表演中不拖动
+  const r = nw.el.getBoundingClientRect();
+  nw.dragging = true; nw.dragOffX = e.clientX - r.left; nw.dragOffY = e.clientY - r.top;
+  nw.lastMouseX = e.clientX; nw.lastMouseY = e.clientY; nw.lastDragT = performance.now();
+  nw.dragVX = 0; nw.dragVY = 0; nw.vx = 0; nw.vy = 0;
+  nw.el.classList.add('dragging');
+  if (!nw.hidden) { nw.mode = 'drag'; nwSetImg(NAIWA_IMG.dragScared); }
+}
+function nwOnMove(e) {
+  if (!nw) return;
+  const cx = nw.x + NW.W / 2, cy = nw.y + NW.H / 2;
+  nw.hover = Math.abs(e.clientX - cx) < NW.W / 2 + 6 && Math.abs(e.clientY - cy) < NW.H / 2 + 6;
+  if (nw.hover) nwWake();
+  if (!nw.dragging) return;
+  const now = performance.now(), dt = Math.max(1, now - nw.lastDragT) / 1000;
+  const dx = e.clientX - nw.lastMouseX, dy = e.clientY - nw.lastMouseY;
+  nw.dragVX = dx / dt; nw.dragVY = dy / dt; nw.lastDragT = now;
+  nw.lastMouseX = e.clientX; nw.lastMouseY = e.clientY;
+  nw.hidden = false; // 拖动即脱离贴边
+  nw.x = Math.max(0, Math.min(window.innerWidth - NW.W, e.clientX - nw.dragOffX));
+  nw.y = Math.max(0, Math.min(window.innerHeight - NW.H, e.clientY - nw.dragOffY));
+  nw.el.classList.remove('nw-tilt', 'nw-belly');
+  if (dy < -6) nwSetImg(NAIWA_IMG.dragAway);       // 快速上甩：惊恐
+  else if (dx !== 0) nwSetImg(NAIWA_IMG.dragSide); // 侧向拖动
+  else nwSetImg(NAIWA_IMG.dragScared);
+  nwTouch();
+}
+function nwOnUp(e) {
+  if (!nw || !nw.dragging) return;
+  nw.dragging = false; nw.el.classList.remove('dragging');
+  const rightEdge = window.innerWidth - NW.W - 6;
+  // 右贴边隐藏：拖到最右缘松手 → 斜靠缩头，只露头
+  if (nw.x >= rightEdge - 6) {
+    nw.hidden = true; nw.mode = 'idle'; nw.vx = 0; nw.vy = 0;
+    nwSetImg(NAIWA_IMG.head);
+    nw.el.style.left = (window.innerWidth - 40) + 'px';
+    nw.x = window.innerWidth - 40;
+    nwTouch(); return;
+  }
+  // 快速上抛：松手时竖直速度向上够大 → 抛上天，惊恐飞起再落下
+  if (nw.dragVY < -680) {
+    nw.mode = 'throw'; nw.vy = nw.dragVY; nw.vx = nw.dragVX * .6;
+    nwSetImg(NAIWA_IMG.dragScared); naiwaSound('cry');
+  } else {
+    nw.mode = 'fall'; nw.vy = 0; nw.vx = nw.dragVX * .4;
+  }
+  nwTouch();
+}
+function nwOnClick(e) {
+  if (!nw || nw.dragging || nw.hidden) return; // 贴边隐藏时除拖动外不触发任何动作
+  nwTouch(); nwWake();
+  const r = nw.el.getBoundingClientRect();
+  const topHalf = (e.clientY - r.top) < r.height * .45;
+  // 大笑中：再次单击停止
+  if (nw.laughTimer) { clearInterval(nw.laughTimer); nw.laughTimer = null; nw.mode = 'idle'; nw.frame = 0; return; }
+  // 三阶段表演中：单击当前动作图推进下一招
+  if (nw.mode === 'seq') { nwSeqAdvance(); return; }
+  if (nw.mode === 'explode') return;
+  if (topHalf) {
+    // 单击头部：缩头歪脑
+    nw.mode = 'idle'; nwSetImg(NAIWA_IMG.head);
+    nw.el.classList.remove('nw-tilt'); void nw.el.offsetWidth; nw.el.classList.add('nw-tilt');
+    setTimeout(() => { if (nw) nw.el.classList.remove('nw-tilt'); }, 1000);
+  } else {
+    // 单击肚子：凹一下再弹起
+    nwSetImg(NAIWA_IMG.idle[0]);
+    nw.el.classList.remove('nw-belly'); void nw.el.offsetWidth; nw.el.classList.add('nw-belly');
+    setTimeout(() => { if (nw) nw.el.classList.remove('nw-belly'); }, 1000);
+  }
+}
+function nwOnDblClick(e) {
+  if (!nw || nw.dragging || nw.hidden) return;
+  nwTouch(); nwWake();
+  const r = nw.el.getBoundingClientRect();
+  const topHalf = (e.clientY - r.top) < r.height * .45;
+  if (topHalf) {
+    // 双击头部：三阶段表演（起势→愤怒→电话→炸开），当前动作图双击可推进
+    if (nw.mode === 'seq') { nwSeqAdvance(); return; }
+    nw.mode = 'seq'; nw.seqStage = 0; nwSeqShow();
+  } else {
+    // 双击肚子：捧腹大笑并播放笑声（再次单击由 nwOnClick 停止）
+    if (nw.laughTimer) return;
+    nw.mode = 'idle'; nwSetImg(NAIWA_IMG.belly[0]);
+    naiwaSound('laugh');
+    let bf = 0;
+    nw.laughTimer = setInterval(() => {
+      if (!nw || !nw.laughTimer) return;
+      bf = (bf + 1) % NAIWA_IMG.belly.length; nwSetImg(NAIWA_IMG.belly[bf]);
+    }, 320);
+  }
+}
+function nwSeqShow() {
+  if (!nw) return;
+  const imgs = [NAIWA_IMG.seqReady, NAIWA_IMG.seqAngry, NAIWA_IMG.seqPhone];
+  nwSetImg(imgs[Math.min(nw.seqStage, 2)]);
+}
+function nwSeqAdvance() {
+  if (!nw) return;
+  nw.seqStage++;
+  if (nw.seqStage <= 2) { nwSeqShow(); return; }
+  // 第三阶段电话后 1 秒「砰」地炸开成 6 只小奶蛙
+  clearTimeout(nw.seqTimer);
+  nw.seqTimer = setTimeout(() => { if (nw) nwExplode(); }, 1000);
+}
+function nwExplode() {
+  if (!nw) return;
+  nw.mode = 'explode';
+  naiwaSound('cry');
+  nw.el.style.display = 'none';
+  for (let i = 0; i < 6; i++) {
+    const m = document.createElement('div'); m.className = 'nw-mini';
+    m.innerHTML = '<img src="' + NAIWA_IMG.dance[0] + '" alt="奶娃">';
+    document.body.appendChild(m);
+    const ang = (Math.PI * 2 / 6) * i;
+    const sp = 260 + Math.random() * 180;
+    nw.miniEls.push({
+      el: m, x: nw.x + NW.W / 2, y: nw.y + NW.H / 2,
+      vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 220,
+      landed: false, frame: Math.floor(Math.random() * 4), ft: 0
+    });
+  }
+  setTimeout(() => {
+    nw.miniEls.forEach(m => m.el.remove()); nw.miniEls = [];
+    if (nw && nw.alive) {
+      nw.el.style.display = ''; nw.mode = 'idle'; nw.seqStage = 0; nw.frame = 0;
+      nw.x = Math.max(0, Math.min(window.innerWidth - NW.W, window.innerWidth / 2 - NW.W / 2));
+      nw.y = NW.GROUND; nwTouch();
+    }
+  }, 4200);
+}
+
+/* ---- 主循环：物理 / 走路 / 睡觉 / 眼睛跟随 / 作战碰僵尸 ---- */
+function nwRect() {
+  if (!nw) return null;
+  return { l: nw.x + 14, r: nw.x + NW.W - 14, t: nw.y + 20, b: nw.y + NW.H - 6 };
+}
+function nwNearestZombie() {
+  if (!lawn || !state.zombies.length) return null;
+  const pr = nwRect(); if (!pr) return null;
+  const px = (pr.l + pr.r) / 2, py = (pr.t + pr.b) / 2;
+  let best = null, bd = Infinity;
+  for (const z of state.zombies) {
+    if (!z.el || !z.el.isConnected) continue;
+    const zr = z.el.getBoundingClientRect();
+    if (!zr.width) continue;
+    const zx = zr.left + zr.width / 2, zy = zr.top + zr.height / 2;
+    const d = (zx - px) * (zx - px) + (zy - py) * (zy - py);
+    if (d < bd) { bd = d; best = { z, zx, zy, zr }; }
+  }
+  return best;
+}
+function nwLookIndex() {
+  if (!nw || window.__nwMouseX == null) return 5;
+  const cx = nw.x + NW.W / 2, cy = nw.y + NW.H / 2;
+  const ang = Math.atan2(window.__nwMouseY - cy, window.__nwMouseX - cx);
+  return Math.max(0, Math.min(10, Math.round((ang + Math.PI) / (2 * Math.PI) * 10)));
+}
+function naiwaLoop(ts) {
+  if (!nw || !nw.alive) return;
+  const dt = Math.min(.04, (ts - nw.lastTs) / 1000 || 0); nw.lastTs = ts;
+  nw.tick++;
+  const now = Date.now();
+
+  // 寿命到期自动消失
+  if (now > nw.expireAt) { naiwaSound('cry'); toast('奶娃陪伴结束，自动消失啦'); naiwaDestroy(); return; }
+
+  // 右贴边隐藏：只露头，除拖动外不触发任何动作
+  if (nw.hidden) {
+    nw.el.style.left = (window.innerWidth - 40) + 'px';
+    nw.el.style.top = (window.innerHeight - NW.H - 8) + 'px';
+    nw.raf = requestAnimationFrame(naiwaLoop); return;
+  }
+  // 拖动中：位置由事件更新，仅维持小奶蛙动画
+  const frozen = nw.dragging || nw.mode === 'seq' || nw.mode === 'explode' || nw.laughTimer || nw.mode === 'sleep';
+
+  if (!frozen) {
+    // 作战卡：朝最近僵尸游走（乱逛中自然碰到），碰到的直接致死
+    if (nw.battle && state.running && state.zombies && state.zombies.length) {
+      const target = nwNearestZombie();
+      if (target) {
+        if (nw.mode === 'idle' || nw.mode === 'walk') {
+          const cx = nw.x + NW.W / 2;
+          if (Math.abs(target.zx - cx) > 3) nw.dir = target.zx > cx ? 1 : -1;
+          nw.mode = 'walk';
+          // 让奶娃在竖直方向也靠近僵尸所在的行（草坪上的真实位置）
+          const targetY = Math.max(0, Math.min(window.innerHeight - NW.H, target.zy - NW.H / 2));
+          nw.y += Math.max(-140 * dt, Math.min(140 * dt, targetY - nw.y));
+        }
+      }
+    }
+
+    // 物理：重力下落 / 抛出，落地站稳
+    if (nw.mode === 'throw' || nw.mode === 'fall') {
+      nw.vy += NW.GRAVITY * dt; nw.x += nw.vx * dt; nw.y += nw.vy * dt;
+      if (nw.x < 0) { nw.x = 0; nw.vx = Math.abs(nw.vx) * .55; nw.dir = 1; }
+      if (nw.x > window.innerWidth - NW.W) { nw.x = window.innerWidth - NW.W; nw.vx = -Math.abs(nw.vx) * .55; nw.dir = -1; }
+      if (nw.y >= NW.GROUND) {
+        nw.y = NW.GROUND;
+        if (nw.vy > 260) { nw.vy = -nw.vy * .3; naiwaSound('cry'); }       // 重力落地小反弹
+        else { nw.vy = 0; nw.mode = 'walk'; nw.standWalk = NW.STAND_WALK; } // 站稳后走两步
+      }
+      nwSetImg(NAIWA_IMG.dragScared); // 抛出/下落保持惊恐
+    }
+    // 走路：碰边缘自动转向；鼠标悬停则停下
+    else if (nw.mode === 'walk') {
+      if (nw.hover) { /* 走路时鼠标放身上：停下不走 */ }
+      else {
+        nw.x += nw.dir * 78 * dt;
+        if (nw.x <= 0) { nw.x = 0; nw.dir = 1; }
+        if (nw.x >= window.innerWidth - NW.W) { nw.x = window.innerWidth - NW.W; nw.dir = -1; }
+        nw.frame = (nw.frame + 1) % NAIWA_IMG.walk.length;
+        nwSetImg(NAIWA_IMG.walk[nw.frame]);
+        if (!nw.battle) { // 陪伴卡走两步就停；作战卡持续游走找僵尸
+          nw.standWalk -= dt;
+          if (nw.standWalk <= 0) { nw.mode = 'idle'; nw.frame = 0; }
+        }
+        nwTouch();
+      }
+    }
+    // 待机：眼睛跟随鼠标方向，身体用 idle 帧轻微呼吸
+    else if (nw.mode === 'idle') {
+      if (nw.tick % 8 === 0) nwSetImg(NAIWA_IMG.look[nwLookIndex()]);
+      else if (nw.tick % 40 === 0) nwSetImg(NAIWA_IMG.idle[nw.frame++ % NAIWA_IMG.idle.length]);
+    }
+  }
+
+  // 作战卡碰撞：矩形重叠即致死，累计 3 只后消失
+  if (nw.battle && state.running && state.zombies && state.zombies.length && !nw.hidden) {
+    nw.huntCd -= dt;
+    if (nw.huntCd <= 0) {
+      const pr = nwRect();
+      const hit = state.zombies.find(z => {
+        if (!z.el || !z.el.isConnected || z.hp <= 0) return false;
+        const zr = z.el.getBoundingClientRect();
+        if (!zr.width) return false;
+        return !(pr.r < zr.left || pr.l > zr.right || pr.b < zr.top || pr.t > zr.bottom);
+      });
+      if (hit) {
+        hit.hp = 0; hit.lastHit = performance.now();
+        nw.el.classList.remove('nw-attack'); void nw.el.offsetWidth; nw.el.classList.add('nw-attack');
+        setTimeout(() => { if (nw) nw.el.classList.remove('nw-attack'); }, 350);
+        try { particle(hit.x, hit.row * 20 + 10, '#ffd54f'); } catch (e) {}
+        naiwaSound('cry'); nw.killsLeft--; nw.huntCd = .45;
+        toast('🐸 奶娃碰倒一只僵尸！还剩 ' + nw.killsLeft + ' 只');
+        if (nw.killsLeft <= 0) { toast('🐸 奶娃碰倒 3 只僵尸，完成使命消失啦'); naiwaSound('laugh'); naiwaDestroy(); return; }
+      }
+    }
+  }
+
+  // 久置入睡：先笑倒(rest)再定格躺卧(sleep)，鼠标靠近由 nwOnMove 唤醒
+  if (nw.mode === 'idle' && now - nw.lastAct > NW.IDLE_MS && !nw.laughTimer) { nw.mode = 'sleep'; nw.sleepT = 0; }
+  if (nw.mode === 'sleep') {
+    nw.sleepT += dt;
+    const seq = NAIWA_IMG.rest;
+    const fi = Math.min(seq.length - 1, Math.floor(nw.sleepT / .35));
+    nwSetImg(fi < seq.length ? seq[fi] : NAIWA_IMG.sleep);
+  }
+
+  if (!nw.dragging) { nw.el.style.left = nw.x + 'px'; nw.el.style.top = nw.y + 'px'; }
+
+  // 炸开的小奶蛙：飞散 → 落地 → 跳舞
+  if (nw.miniEls.length) {
+    for (const m of nw.miniEls) {
+      if (!m.landed) {
+        m.vy += NW.GRAVITY * .8 * dt; m.x += m.vx * dt; m.y += m.vy * dt;
+        if (m.x < 0) { m.x = 0; m.vx *= -.5; }
+        if (m.x > window.innerWidth - 52) { m.x = window.innerWidth - 52; m.vx *= -.5; }
+        if (m.y >= window.innerHeight - 52) { m.y = window.innerHeight - 52; m.landed = true; }
+      } else {
+        m.ft += dt; if (m.ft > .3) { m.ft = 0; m.frame = (m.frame + 1) % NAIWA_IMG.dance.length; m.el.querySelector('img').setAttribute('src', NAIWA_IMG.dance[m.frame]); }
+      }
+      m.el.style.left = m.x + 'px'; m.el.style.top = m.y + 'px';
+    }
+  }
+  nw.raf = requestAnimationFrame(naiwaLoop);
+}
+// 记录全局鼠标位置，供眼睛跟随使用（即使鼠标不在奶娃身上）
+document.addEventListener('mousemove', function (e) { window.__nwMouseX = e.clientX; window.__nwMouseY = e.clientY; });
 /* ================= 图鉴 ================= */
 // 道具图鉴数据：图标 + 名称 + 介绍（点击道具卡片显示详情）
 const ITEM_DEFS = [
