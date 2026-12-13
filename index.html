@@ -29,6 +29,17 @@ button{font-family:inherit;}
 /* 教师端直达双保险：只要 body 带 teacher-mode，立即隐藏学生页与隐私弹窗、显示教师控制台（不受主脚本时序影响） */
 body.teacher-mode #loginScreen,body.teacher-mode #levelScreen,body.teacher-mode #challengeScreen,body.teacher-mode #detectiveScreen,body.teacher-mode #pkScreen,body.teacher-mode #privacyModal,body.teacher-mode #gameScreen{display:none!important;}
 body.teacher-mode #teacherScreen{display:flex!important;}
+/* 教师端进入密码门禁：覆盖全屏，验证通过前不显示控制台 */
+#teacherGate{display:none;position:fixed;inset:0;z-index:100000;background:linear-gradient(160deg,rgba(18,42,12,.97),rgba(8,22,8,.98));align-items:center;justify-content:center;padding:18px;}
+#teacherGate.active{display:flex;}
+.gate-card{width:min(92vw,400px);background:linear-gradient(165deg,#8d6e4e,#5d4037 70%,#4e3420);border:5px solid var(--gold);border-radius:24px;padding:30px 26px;text-align:center;box-shadow:0 22px 55px rgba(0,0,0,.55);}
+.gate-icon{font-size:46px;line-height:1;}
+.gate-card h2{color:var(--gold);margin:10px 0 6px;font-size:22px;text-shadow:2px 2px 0 var(--wood-dark);}
+.gate-msg{color:#ffe0a0;font-size:14px;min-height:22px;margin:8px 0 14px;font-weight:700;}
+.gate-card input{width:100%;padding:14px 16px;border-radius:12px;border:2px solid #3e2723;background:#fff8ec;font-size:17px;outline:none;text-align:center;letter-spacing:2px;}
+.gate-card input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,193,7,.3);}
+.gate-remain{color:#ffab91;font-size:13px;min-height:18px;margin-top:10px;}
+body.teacher-locked .gate-card input,body.teacher-locked .gate-card .gate-submit{display:none!important;}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .wood-card{background:linear-gradient(165deg,#8d6e4e,#5d4037 70%,#4e3420);border:5px solid var(--gold);border-radius:26px;padding:30px 28px;width:min(92vw,480px);box-shadow:0 22px 55px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.16);text-align:center;max-height:92vh;overflow-y:auto;}
 .wood-card h1,.wood-card h2{margin:0 0 18px;color:var(--gold);text-shadow:2px 2px 0 var(--wood-dark);letter-spacing:1px;}
@@ -103,6 +114,14 @@ body.teacher-mode #teacherScreen{display:flex!important;}
 .plant.attacking svg{animation:attackPop .32s ease-out;}
 .zombie.hit svg{animation:hitFlash .3s ease-out;}
 .bullet{font-size:17px;z-index:12;filter:drop-shadow(0 0 5px rgba(255,255,255,.7));width:20px;height:20px;}
+/* 奶娃桌宠：屏幕右侧陪伴；奶娃作战：草坪上随机攻击僵尸 */
+#naiwaPet{position:fixed;right:10px;bottom:18px;width:96px;height:140px;z-index:150;pointer-events:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35));animation:naiwaBob 1.6s ease-in-out infinite;}
+#naiwaPet img{width:100%;height:100%;object-fit:contain;}
+@keyframes naiwaBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.entity.naiwa-battle{z-index:15;}
+.entity.naiwa-battle img{width:96%;height:96%;object-fit:contain;filter:drop-shadow(0 4px 3px rgba(0,0,0,.3));}
+.entity.naiwa-battle.attack img{animation:naiwaAtk .35s ease-out;}
+@keyframes naiwaAtk{0%{transform:scale(1)}40%{transform:scale(1.25) rotate(-8deg)}100%{transform:scale(1)}}
 .explosion{font-size:38px;z-index:20;animation:boom .38s ease-out forwards;}
 .particle{position:absolute;width:7px;height:7px;border-radius:50%;z-index:18;pointer-events:none;animation:fly .45s ease-out forwards;}
 @keyframes idleBob{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-4px) rotate(1.2deg)}}
@@ -245,14 +264,69 @@ body.detective-fs .detective-fs-bar{display:block}
 </style>
 </head>
 <body>
+<!-- 教师端进入密码门禁 -->
+<div id="teacherGate">
+  <div class="gate-card">
+    <div class="gate-icon">🔒</div>
+    <h2>教师控制台</h2>
+    <div class="gate-msg" id="gateMsg">请输入进入密码</div>
+    <input id="gatePwd" type="password" inputmode="text" placeholder="教师密码" autocomplete="off" onkeydown="if(event.key==='Enter')teacherGateSubmit()">
+    <button class="btn blue gate-submit" style="margin-top:14px" onclick="teacherGateSubmit()">🔓 进入控制台</button>
+    <div class="gate-remain" id="gateRemain"></div>
+  </div>
+</div>
 <script>
-/* 教师端直达第一道保险：网址含 teacher 时立即给 body 打标记，配合上方 CSS 强制进入教师控制台，
-   不依赖后续主脚本、隐私声明或登录流程；学生端不受任何影响。 */
+/* 教师端密码门禁：网址含 teacher 时先显示密码层，验证通过后才解锁教师控制台。
+   密码错误累计 3 次后锁定该设备（localStorage 永久保存），之后无权进入。 */
 (function(){
   try {
-    if (location.search.indexOf('teacher') >= 0 || location.hash.indexOf('teacher') >= 0) {
+    var isTeacher = location.search.indexOf('teacher') >= 0 || location.hash.indexOf('teacher') >= 0;
+    if (!isTeacher) return;
+    var PASS = 'ZQQZWDZJS777';
+    var LOCK_KEY = 'pvz_teacher_locked', FAIL_KEY = 'pvz_teacher_fails', OK_KEY = 'pvz_teacher_ok';
+    var gate = document.getElementById('teacherGate');
+    var locked = localStorage.getItem(LOCK_KEY) === '1';
+    var verified = sessionStorage.getItem(OK_KEY) === '1';
+    function showGate(msg, remain) {
       document.body.classList.add('teacher-mode');
+      if (locked) document.body.classList.add('teacher-locked');
+      gate.classList.add('active');
+      if (msg !== undefined) document.getElementById('gateMsg').textContent = msg;
+      if (remain !== undefined) document.getElementById('gateRemain').textContent = remain;
     }
+    if (locked) {
+      showGate('该设备已被锁定，无权进入教师控制台', '连续三次密码错误，此设备已永久锁定');
+    } else if (verified) {
+      document.body.classList.add('teacher-mode');
+    } else {
+      var fails = parseInt(localStorage.getItem(FAIL_KEY) || '0', 10) || 0;
+      showGate('请输入进入密码', fails ? ('已错误 ' + fails + ' 次，剩余 ' + (3 - fails) + ' 次机会') : '');
+    }
+    window.teacherGateSubmit = function () {
+      if (locked) return;
+      var v = (document.getElementById('gatePwd').value || '').trim();
+      if (v === PASS) {
+        sessionStorage.setItem(OK_KEY, '1');
+        localStorage.setItem(FAIL_KEY, '0');
+        gate.classList.remove('active');
+        document.body.classList.remove('teacher-locked');
+        document.body.classList.add('teacher-mode');
+        if (window.__teacherUnlocked) window.__teacherUnlocked();
+      } else {
+        var f = (parseInt(localStorage.getItem(FAIL_KEY) || '0', 10) || 0) + 1;
+        localStorage.setItem(FAIL_KEY, String(f));
+        if (f >= 3) {
+          locked = true;
+          localStorage.setItem(LOCK_KEY, '1');
+          showGate('无权进入', '连续三次密码错误，该设备已被永久锁定，无权进入教师控制台');
+          document.getElementById('gatePwd').value = '';
+        } else {
+          document.getElementById('gateMsg').textContent = '无权进入，密码错误';
+          document.getElementById('gateRemain').textContent = '已错误 ' + f + ' 次，剩余 ' + (3 - f) + ' 次机会';
+          document.getElementById('gatePwd').value = '';
+        }
+      }
+    };
   } catch (e) {}
 })();
 </script>
@@ -652,6 +726,8 @@ body.detective-fs .detective-fs-bar{display:block}
     <button class="tab-btn" data-tab="audit" onclick="teacherTab('audit')">💎 共享审核</button>
     <button class="tab-btn" data-tab="privacy" onclick="teacherTab('privacy')">🛡️ 隐私签署</button>
     <button class="tab-btn" data-tab="points" onclick="teacherTab('points')">💰 发积分</button>
+    <button class="tab-btn" data-tab="ledger" onclick="teacherTab('ledger')">📒 积分管理</button>
+    <button class="tab-btn" data-tab="detective" onclick="teacherTab('detective')">🕵️ 探案管理</button>
     <button class="tab-btn" data-tab="notice" onclick="teacherTab('notice')">📢 公告</button>
   </div>
 
@@ -673,6 +749,8 @@ body.detective-fs .detective-fs-bar{display:block}
             <option value="shared_plant">💎 共享植物宝箱</option>
             <option value="shared_zombie">💎 共享僵尸宝箱</option>
             <option value="rename">🏷️ 改名卡</option>
+            <option value="naiwa_pet">🐸 奶娃宠物卡</option>
+            <option value="naiwa_battle">🐸 奶娃作战卡</option>
           </select>
         </label>
         <label style="font-weight:700;font-size:13px">数量
@@ -787,6 +865,30 @@ body.detective-fs .detective-fs-bar{display:block}
     </div>
     <h3 style="margin:20px 0 10px">📋 历史公告</h3>
     <div id="noticeList"></div>
+  </div>
+
+  <div class="panel" id="panel-ledger">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">查看每个学生全部积分来源明细：通关、答对题目、探案通关、PK 胜负、教师发放、改名同步等，逐条可查。选择学生后显示其积分流水与当前总分。</div>
+    <div class="stu-card" style="max-width:760px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%">
+        <label style="font-weight:700;font-size:13px">搜索学生（昵称/姓名/班级）
+          <input id="ledgerSearch" placeholder="输入关键字筛选" style="width:100%;margin-top:6px" oninput="renderLedgerSelect()">
+        </label>
+        <label style="font-weight:700;font-size:13px">选择学生
+          <select id="ledgerStudent" style="width:100%;margin-top:6px" onchange="renderLedgerTable()"></select>
+        </label>
+      </div>
+      <div id="ledgerSummary" style="margin-top:12px;color:#546e7a;font-size:13px"></div>
+    </div>
+    <h3 style="margin:20px 0 10px">🧾 积分来源明细</h3>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>时间</th><th>来源</th><th>积分变动</th><th>说明</th></tr></thead><tbody id="ledgerBody"></tbody></table></div>
+  </div>
+
+  <div class="panel" id="panel-detective">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">统计探案实验室每个关卡的通过人数（按学生设备去重）。通过记录在云端，学生通关后自动计入。</div>
+    <div class="stat-row" id="detectiveStats"></div>
+    <h3 style="margin:20px 0 10px">🕵️ 各关卡通过人数</h3>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>关卡</th><th>案件名称</th><th>通过人数</th></tr></thead><tbody id="detectiveBody"></tbody></table></div>
   </div>
 </div>
 
@@ -1307,7 +1409,7 @@ const lawn = document.getElementById('lawn');
 
 function buildLawn() {
   lawn.innerHTML = '';
-  state.plants = []; state.zombies = []; state.bullets = [];
+  state.plants = []; state.zombies = []; state.bullets = []; state.naiwaBattle = null;
   state.mowers = Array.from({ length: 5 }, () => ({ used: false, active: false, x: -6 }));
   document.querySelectorAll('.mower-slot').forEach(el => el.classList.remove('empty'));
   state.hand = []; state.selected = -1;
@@ -1471,6 +1573,26 @@ function tick(ts) {
   const dt = Math.min(.05, (ts - state.lastTs) / 1000 || 0); state.lastTs = ts;
   const now = performance.now();
 
+  // 奶娃作战卡：随机攻击僵尸（每 1.1 秒击杀 1 只，共 3 只后消失）
+  if (state.naiwaBattle && state.running) {
+    const nb = state.naiwaBattle;
+    nb.cd -= dt;
+    if (nb.cd <= 0 && state.zombies.length) {
+      const target = state.zombies[Math.floor(Math.random() * state.zombies.length)];
+      if (target) {
+        target.hp = 0; target.lastHit = now;
+        nb.el.classList.add('attack'); setTimeout(() => { if (nb.el) nb.el.classList.remove('attack'); }, 350);
+        particle(target.x, target.row * 20 + 10, '#ffd54f');
+        naiwaSound('cry');
+        nb.killsLeft--; nb.cd = 1.1;
+        if (nb.killsLeft <= 0) {
+          if (nb.el && nb.el.remove) nb.el.remove();
+          state.naiwaBattle = null;
+          toast('奶娃完成攻击，消失啦');
+        }
+      }
+    }
+  }
   // 植物开火
   for (const p of state.plants) {
     if (!p.def.dmg || p.def.atk <= 0) continue;
@@ -1929,6 +2051,11 @@ async function completeDetective(n) {
   if (state.detectiveProbe) { clearInterval(state.detectiveProbe); state.detectiveProbe = null; }
   const alreadyCleared = (LS.get('pvz_award_detective', []) || []).includes(String(n));
   const fresh = await grantOnce('detective', n, 50, '探案通关第' + n + '关');
+  // 登记探案通关到云端（供教师端统计各关通过人数），失败不影响本地通关
+  if (sb && identity) {
+    try { await sb.rpc('record_detective_clear', { p_device: getDeviceKey(), p_level: n, p_nick: identity.nickname, p_real: identity.realName }); }
+    catch (e) { console.warn('探案通关登记失败', e); }
+  }
   const old = getDetectiveRank();
   if (n > old) LS.set('pvz_detective_rank', n);
   closeDetective(); renderDetectiveRank();
@@ -2005,7 +2132,7 @@ function addChest(type, silent) {
 async function openBag() {
   await syncChestsFromCloud(); // 打开背包时再同步一次，老师刚发的宝箱也能立刻到账
   const b = LS.get('pvz_backpack', {});
-  const names = { music: '🎵 音乐宝箱', local_plant: '🌱 本地植物', local_zombie: '🧟 本地僵尸', shared_plant: '🌿 共享植物', shared_zombie: '👻 共享僵尸', rename: '🏷️ 改名卡' };
+  const names = { music: '🎵 音乐宝箱', local_plant: '🌱 本地植物', local_zombie: '🧟 本地僵尸', shared_plant: '🌿 共享植物', shared_zombie: '👻 共享僵尸', rename: '🏷️ 改名卡', naiwa_pet: '🐸 奶娃宠物卡', naiwa_battle: '🐸 奶娃作战卡' };
   const items = Object.keys(b).filter(k => b[k] > 0);
   document.getElementById('bagItems').innerHTML = items.length
     ? items.map(k => `<button class="btn small orange" onclick="openBox('${k}')">${names[k] || k} × ${b[k]}</button>`).join('')
@@ -2018,6 +2145,14 @@ function consumeChest(type) {
   b[type]--; LS.set('pvz_backpack', b); return true;
 }
 function openBox(type) {
+  // 奶娃卡：使用后立即生效，不打开自定义弹窗
+  if (type === 'naiwa_pet' || type === 'naiwa_battle') {
+    if (!consumeChest(type)) { toast('这个道具用完啦', 'warn'); return; }
+    document.getElementById('bagModal').classList.remove('active');
+    if (type === 'naiwa_pet') useNaiwaPet();
+    else useNaiwaBattle();
+    return;
+  }
   if (!consumeChest(type)) { toast('这个道具用完啦', 'warn'); return; }
   document.getElementById('bagModal').classList.remove('active');
   currentBoxType = type; tempPhotoBase64 = ''; tempMusicBase64 = '';
@@ -2146,6 +2281,54 @@ function saveMusic() {
     .catch(() => { toast('音乐过大，已临时生效（刷新后可能丢失）', 'warn'); startMusic(); });
 }
 
+/* ================= 奶娃道具 ================= */
+const NAIWA_IMG = {
+  idle: [0, 40, 80, 120].map(i => 'images/naiwa_idle_' + i + '.webp'),
+  walk: [0, 2, 4, 6].map(i => 'images/naiwa_walk_' + i + '.webp'),
+  dance: [0, 25, 50, 75].map(i => 'images/naiwa_dance_' + i + '.webp'),
+  head: 'images/naiwa_head.webp', fat: 'images/naiwa_fat.webp',
+  sad: 'images/naiwa_sad.webp', feed: 'images/naiwa_feed.webp'
+};
+let naiwaPetTimer = null, naiwaPetFrames = null, naiwaPetExpire = null;
+function naiwaSound(kind) {
+  try {
+    const url = kind === 'cry' ? 'images/naiwa_cry.wav' : 'images/naiwa_laugh.wav';
+    const a = new Audio(url); a.volume = .5; a.play().catch(() => {});
+  } catch (e) {}
+}
+// 奶娃宠物卡：屏幕旁陪伴 10 分钟，之后消失
+function useNaiwaPet() {
+  if (naiwaPetExpire) { toast('奶娃已经在陪你啦', 'warn'); return; }
+  let el = document.getElementById('naiwaPet');
+  if (!el) { el = document.createElement('div'); el.id = 'naiwaPet'; document.body.appendChild(el); }
+  let fi = 0;
+  el.innerHTML = '<img src="' + NAIWA_IMG.idle[0] + '" alt="奶娃">';
+  naiwaSound('laugh');
+  naiwaPetFrames = setInterval(() => {
+    fi = (fi + 1) % NAIWA_IMG.idle.length;
+    el.innerHTML = '<img src="' + NAIWA_IMG.idle[fi] + '" alt="奶娃">';
+  }, 900);
+  naiwaPetExpire = setTimeout(() => {
+    clearInterval(naiwaPetFrames); naiwaPetFrames = null;
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    if (naiwaSound) naiwaSound('cry');
+    naiwaPetExpire = null;
+    toast('奶娃陪伴结束，十分钟后自动消失');
+  }, 10 * 60 * 1000);
+  toast('🐸 奶娃来陪你啦，陪伴 10 分钟！');
+}
+// 奶娃作战卡：上场随机攻击 3 个僵尸，打死 3 个后消失
+function useNaiwaBattle() {
+  if (!state.running) { toast('进入游戏后使用奶娃作战卡', 'warn'); return; }
+  if (state.naiwaBattle) { toast('奶娃已经在场上了', 'warn'); return; }
+  if (!lawn) { toast('战场未就绪', 'warn'); return; }
+  const row = Math.floor(Math.random() * 5);
+  const el = makeEntity('naiwa-battle', '<img src="' + NAIWA_IMG.walk[0] + '" alt="奶娃">', row, 8);
+  const nb = { el, killsLeft: 3, cd: 0, frame: 0 };
+  state.naiwaBattle = nb;
+  naiwaSound('laugh');
+  toast('🐸 奶娃上场！将随机攻击 3 个僵尸');
+}
 /* ================= 图鉴 ================= */
 // 道具图鉴数据：图标 + 名称 + 介绍（点击道具卡片显示详情）
 const ITEM_DEFS = [
@@ -2154,7 +2337,9 @@ const ITEM_DEFS = [
   { key: 'local_zombie', icon: '🧟', name: '本地僵尸宝箱', desc: '上传照片生成一张专属僵尸卡牌，只在本机保存和使用，不影响其他同学。' },
   { key: 'shared_plant', icon: '💎', name: '共享植物宝箱', desc: '上传照片生成一张植物卡牌，提交老师审核通过后，会下发给全班同学的图鉴与卡池。' },
   { key: 'shared_zombie', icon: '👻', name: '共享僵尸宝箱', desc: '上传照片生成一张僵尸卡牌，提交老师审核通过后，会下发给全班同学的图鉴与卡池。' },
-  { key: 'rename', icon: '🏷️', name: '改名卡', desc: '获得之后可以修改自己的昵称。' }
+  { key: 'rename', icon: '🏷️', name: '改名卡', desc: '获得之后可以修改自己的昵称。' },
+  { key: 'naiwa_pet', icon: '🐸', name: '奶娃宠物卡', desc: '使用此卡后将召唤奶娃在屏幕旁陪伴你10分钟，十分钟过后奶娃将消失。' },
+  { key: 'naiwa_battle', icon: '🐸', name: '奶娃作战卡', desc: '使用此卡后将召唤奶娃上场随机攻击三个僵尸，僵尸打死后奶娃消失。' }
 ];
 function openDex(kind) {
   showScreen('game');
@@ -2573,6 +2758,7 @@ function pkExit() {
 /* ================= 教师端 ================= */
 let ALL_WRONG = [], ALL_FEEDBACK = [], ALL_SHARED = [], ALL_STUDENTS = [], ALL_CHESTS = [], ALL_ATTEMPTS = [], ALL_CONSENTS = [], FILTERED_WRONG = [];
 let ALL_POINTS = [], ALL_GRANTS = [], ALL_NOTICES = [];
+let ALL_LEDGER = [], ALL_DETECTIVE_CLEARS = [], ALL_PK = [];
 
 /* ---------- 教师端：向指定学生发放积分 ---------- */
 function grantStudentOptions() {
@@ -2684,6 +2870,73 @@ function renderNoticeList() {
     </div></div>`).join('') || '<div style="color:#999">暂无公告</div>';
 }
 
+/* ===== 积分管理：按学生聚合所有积分来源 ===== */
+function ledgerStudentOptions() {
+  const kw = (document.getElementById('ledgerSearch') ? document.getElementById('ledgerSearch').value : '').trim().toLowerCase();
+  const map = new Map();
+  ALL_STUDENTS.forEach(s => { if (s.device_key) map.set(s.device_key, { device_key: s.device_key, real_name: s.real_name || '', nickname: s.nickname || '', class_name: s.class_name || '' }); });
+  ALL_POINTS.forEach(p => { if (p.device_key && !map.has(p.device_key)) map.set(p.device_key, { device_key: p.device_key, real_name: p.real_name || '', nickname: p.nickname || '', class_name: p.class_name || '' }); });
+  // 补充仅出现在积分来源表里的设备
+  [ALL_LEDGER, ALL_DETECTIVE_CLEARS, ALL_GRANTS].forEach(arr => (arr || []).forEach(x => {
+    if (x.device_key && !map.has(x.device_key)) map.set(x.device_key, { device_key: x.device_key, real_name: x.real_name || '', nickname: x.nickname || '', class_name: x.class_name || '' });
+  }));
+  return Array.from(map.values()).filter(s => !kw || ((s.real_name || '') + (s.nickname || '') + (s.class_name || '')).toLowerCase().indexOf(kw) >= 0);
+}
+function renderLedgerSelect() {
+  const sel = document.getElementById('ledgerStudent'); if (!sel) return;
+  const list = ledgerStudentOptions();
+  const prev = sel.value;
+  sel.innerHTML = list.map(s => {
+    const pts = (ALL_POINTS.find(p => p.device_key === s.device_key) || {}).points;
+    const label = [s.real_name || s.nickname || '未命名', s.class_name ? '·' + s.class_name : '', '· ' + (pts == null ? 0 : pts) + '分'].join(' ');
+    return `<option value="${escapeHTML(s.device_key)}">${escapeHTML(label)}</option>`;
+  }).join('') || '<option value="">暂无学生数据</option>';
+  if (prev && list.some(s => s.device_key === prev)) sel.value = prev;
+  renderLedgerTable();
+}
+function renderLedgerTable() {
+  const body = document.getElementById('ledgerBody'); if (!body) return;
+  const dev = document.getElementById('ledgerStudent') ? document.getElementById('ledgerStudent').value : '';
+  const sum = document.getElementById('ledgerSummary');
+  if (!dev) { body.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#999">请先选择学生</td></tr>'; if (sum) sum.textContent = ''; return; }
+  const p = ALL_POINTS.find(x => x.device_key === dev);
+  if (sum) sum.textContent = '当前总积分：' + (p ? p.points : 0) + ' 分 · 明细如下（早期未记录的积分无法追溯）';
+  const rows = [];
+  // 积分流水（points_award 写入：通关/答题/探案/PK/改名同步等所有来源）
+  (ALL_LEDGER || []).filter(x => x.device_key === dev).forEach(x => {
+    const reason = String(x.source || '积分奖励');
+    let icon = '➕';
+    if (/通关第/.test(reason)) icon = '🌱';
+    else if (/答对/.test(reason)) icon = '✏️';
+    else if (/探案/.test(reason)) icon = '🕵️';
+    else if (/pk_win|PK获胜/i.test(reason)) icon = '🏆';
+    else if (/pk_refund|退款/i.test(reason)) icon = '↩️';
+    else if (/改名|nickname/i.test(reason)) icon = '🏷️';
+    rows.push({ t: x.created_at, src: icon + ' ' + (reason.replace('pk_win', 'PK获胜').replace('pk_refund', 'PK退款')), amt: Number(x.amount) || 0, note: '' });
+  });
+  // 教师发放（point_grants 表，含扣分）
+  (ALL_GRANTS || []).filter(x => x.device_key === dev).forEach(x => rows.push({ t: x.created_at, src: '💰 教师发放', amt: Number(x.amount) || 0, note: (x.reason || '教师发放') + (x.operator ? ' · ' + x.operator : '') }));
+  rows.sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')));
+  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${escapeHTML(String(r.t || '').slice(0, 16).replace('T', ' '))}</td><td>${r.src}</td><td style="color:${r.amt >= 0 ? '#2e7d32' : '#c62828'};font-weight:800">${r.amt >= 0 ? '+' : ''}${r.amt}</td><td>${escapeHTML(r.note)}</td></tr>`).join('')
+    : '<tr><td colspan="4" style="text-align:center;color:#999">没有可追溯的积分来源记录</td></tr>';
+}
+/* ===== 探案实验室管理：每关通过人数（按设备去重） ===== */
+function renderDetectiveManage() {
+  const body = document.getElementById('detectiveBody'); if (!body) return;
+  const names = { 1: '《雨夜斑马线》', 2: '《牛顿电梯·死亡自由落体》' };
+  const counts = {};
+  (ALL_DETECTIVE_CLEARS || []).forEach(x => {
+    const lv = Number(x.level) || 1;
+    if (!counts[lv]) counts[lv] = new Set();
+    counts[lv].add(x.device_key);
+  });
+  const levels = Array.from(new Set(Object.keys(counts).map(Number).concat([1, 2]))).sort((a, b) => a - b);
+  const total = new Set((ALL_DETECTIVE_CLEARS || []).map(x => x.device_key)).size;
+  body.innerHTML = levels.map(lv => `<tr><td>第 ${lv} 关</td><td>${escapeHTML(names[lv] || ('探案关卡 ' + lv))}</td><td><b>${counts[lv] ? counts[lv].size : 0}</b> 人</td></tr>`).join('');
+  const stats = document.getElementById('detectiveStats');
+  if (stats) stats.innerHTML = '<div class="stat-box"><div class="n">' + total + '</div><div class="l">参与并通过的学生</div></div><div class="stat-box"><div class="n">' + (ALL_DETECTIVE_CLEARS || []).length + '</div><div class="l">累计通关次数</div></div>';
+}
+
 function teacherTab(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
@@ -2706,7 +2959,7 @@ async function loadTeacherData() {
   if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = '加载中…'; }
   try {
     // 降低 quiz_attempts 上限：1000 行就有 300KB+，20000 行在网络差时必超时
-    const [w, f, s, st, ch, att, cs, pt, gr, nt] = await Promise.all([
+    const [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk] = await Promise.all([
       _safeQuery(sb.from('wrong_questions').select('*').order('id', { ascending: false }).limit(3000), '错题'),
       _safeQuery(sb.from('feedbacks').select('*').order('id', { ascending: false }).limit(500), '意见箱'),
       _safeQuery(sb.from('shared_chars').select('*').order('id', { ascending: false }).limit(200), '共享角色'),
@@ -2716,12 +2969,16 @@ async function loadTeacherData() {
       _safeQuery(sb.from('privacy_consents').select('*').order('consent_at', { ascending: false }).limit(5000), '签署记录'),
       _safeQuery(sb.from('student_points').select('*').limit(5000), '积分'),
       _safeQuery(sb.from('point_grants').select('*').order('id', { ascending: false }).limit(500), '发放记录'),
-      _safeQuery(sb.from('announcements').select('*').order('id', { ascending: false }).limit(100), '公告')
+      _safeQuery(sb.from('announcements').select('*').order('id', { ascending: false }).limit(100), '公告'),
+      _safeQuery(sb.from('point_ledger').select('*').order('id', { ascending: false }).limit(20000), '积分流水'),
+      _safeQuery(sb.from('detective_clears').select('*').limit(5000), '探案通关'),
+      _safeQuery(sb.from('pk_rooms').select('*').limit(5000), 'PK记录')
     ]);
     ALL_WRONG = w.data || []; ALL_FEEDBACK = f.data || []; ALL_SHARED = s.data || [];
     ALL_STUDENTS = st.data || []; ALL_CHESTS = ch.data || []; ALL_ATTEMPTS = att.data || []; ALL_CONSENTS = cs.data || [];
     ALL_POINTS = pt.data || []; ALL_GRANTS = gr.data || []; ALL_NOTICES = nt.data || [];
-    const failed = [w, f, s, st, ch, att, cs, pt, gr, nt].filter(x => x.__failed);
+    ALL_LEDGER = lg.data || []; ALL_DETECTIVE_CLEARS = dc.data || []; ALL_PK = pk.data || [];
+    const failed = [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk].filter(x => x.__failed);
     if (s.error && !s.__failed) { ALL_SHARED = []; toast('共享角色表字段未完成初始化，请执行 supabase_setup.sql', 'warn'); }
     if (gr.error && !gr.__failed || nt.error && !nt.__failed) toast('发积分/公告表未初始化，请执行 教师积分与公告.sql', 'warn');
     if (w.error && !w.__failed) toast('错题表字段异常，请执行 supabase_setup.sql', 'warn');
@@ -2729,7 +2986,8 @@ async function loadTeacherData() {
     document.getElementById('filterTag').innerHTML = '<option value="all">全部</option>' + tags.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     renderWrongTable(); renderRateTable(); renderStudentList(); renderFeedback(); renderAudit(); renderChestPanel(); renderConsentTable();
     renderGrantSelect(); renderGrantTable(); renderNoticeList();
-    if (failed.length) toast('教师端已加载（' + (10 - failed.length) + '/10 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
+    renderLedgerSelect(); renderDetectiveManage();
+    if (failed.length) toast('教师端已加载（' + (13 - failed.length) + '/13 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
     else toast('教师端数据已加载');
   } catch (e) { console.warn(e); toast('数据加载失败：' + e.message, 'danger'); }
   finally {
@@ -2973,7 +3231,8 @@ async function approveShared(k) {
 /* ---------- 教师端：向学生端发送宝箱 ---------- */
 const CHEST_NAMES = {
   music: '🎵 音乐宝箱', local_plant: '🌱 本地植物宝箱', local_zombie: '🧟 本地僵尸宝箱',
-  shared_plant: '💎 共享植物宝箱', shared_zombie: '💎 共享僵尸宝箱', rename: '🏷️ 改名卡'
+  shared_plant: '💎 共享植物宝箱', shared_zombie: '💎 共享僵尸宝箱', rename: '🏷️ 改名卡',
+  naiwa_pet: '🐸 奶娃宠物卡', naiwa_battle: '🐸 奶娃作战卡'
 };
 function renderChestPanel() {
   // 学生下拉：优先 students 表；同时并入只有错题记录的学生（按设备/昵称去重）
@@ -3239,10 +3498,18 @@ function downloadReview(i) {
 /* ================= 启动 ================= */
 window.onload = async function () {
   renderLevelUI();
-  // 教师端：直接进入控制台，不弹面向学生的隐私声明
+  // 教师端：密码验证通过后才进入控制台，不弹面向学生的隐私声明
   if (isTeacherMode()) {
     document.getElementById('privacyModal').classList.remove('active');
-    showScreen('teacher'); loadTeacherData();
+    window.__teacherUnlocked = function () {
+      showScreen('teacher'); loadTeacherData();
+    };
+    var gate = document.getElementById('teacherGate');
+    var unlocked = sessionStorage.getItem('pvz_teacher_ok') === '1' && localStorage.getItem('pvz_teacher_locked') !== '1';
+    if (unlocked || !gate || !gate.classList.contains('active')) {
+      window.__teacherUnlocked();
+    }
+    // 否则等待密码验证成功后由 teacherGateSubmit 调用 __teacherUnlocked
   } else {
     const needChoice = maybeShowPrivacy();   // 首次进入：弹出隐私声明，选择前不进入游戏
     if (!needChoice) enterAfterPrivacy();
