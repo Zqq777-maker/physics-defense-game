@@ -502,6 +502,8 @@ body.detective-fs .detective-fs-bar{display:block}
       <div class="field"><input id="pkCode" placeholder="4位房间号" maxlength="4" style="text-align:center;font-size:20px;letter-spacing:6px"></div>
       <div class="tip" id="pkJoinBetTip" style="margin:6px 0;color:#c2185b;font-weight:700">赌注由房主设定、双方一致；输入房间号加入时会自动显示。</div>
       <button class="btn blue" onclick="pkJoin()">加入房间</button>
+      <div class="tip" id="pkRejoinWrap" style="display:none;margin:10px 0;color:#43a047;font-weight:700">你有一局未结束的对战，可凭原房间号继续。</div>
+      <button class="btn green" id="pkRejoinBtn" style="display:none;width:100%" onclick="pkRejoinLast()">🔄 返回未结束的房间</button>
       <button class="btn gray small" onclick="pkLeaveToMenu()">返回</button>
     </div>
 
@@ -548,6 +550,7 @@ body.detective-fs .detective-fs-bar{display:block}
     <span class="stat" id="pk-hp">植物方HP 100</span>
     <span class="stat">💰 <b id="pkPoints">0</b></span>
     <span class="stat" id="pkQ">答题 0/30</span>
+    <span class="stat" id="pkPhaseTip" style="color:#ffd54f;font-weight:700">📝 答题阶段 03:00</span>
     <span class="spacer"></span>
     <button class="chip purple" id="autoAtkBtn" style="display:none" onclick="toggleAutoAttack()">🤖 自动进攻</button>
     <button class="chip orange" onclick="openQuiz()">📝 答题获卡片</button>
@@ -1061,6 +1064,7 @@ function showScreen(id) {
   const inGame = id === 'game';
   document.getElementById('gameScreen').style.display = inGame ? 'flex' : 'none';
   document.getElementById('teacherScreen').classList.toggle('active', id === 'teacher');
+  if (id === 'pkScreen') refreshPkRejoinUI();
 }
 // 关卡卡片、教师端下拉、描述文案全部按题库 sheet 数自动生成
 function renderLevelUI() {
@@ -1120,13 +1124,17 @@ function updatePointsUI() {
   });
 }
 function refreshPointsUI() { updatePointsUI(); refreshPoints(); }
-async function refreshPoints() {
+async function refreshPoints(cloudOnly) {
   updatePointsUI();
   if (!sb || !identity) return myPoints;
   try {
     const { data, error } = await sb.rpc('points_get', { p_device: getDeviceKey() });
     if (!error && typeof data === 'number') {
-      if (data > myPoints) {
+      if (cloudOnly) {
+        // PK 结算/退款后：云端是唯一权威，直接以云端为准。
+        // 禁止用本机旧分补登——否则押注扣分会被 points_sync(取较大值) 抹掉，变成"只加不退"。
+        myPoints = data; LS.set('pvz_points', myPoints);
+      } else if (data > myPoints) {
         // 云端更高：拉回本机（换设备/清缓存后恢复积分）
         myPoints = data; LS.set('pvz_points', myPoints);
       } else if (myPoints > data) {
@@ -1142,6 +1150,18 @@ async function refreshPoints() {
     }
   } catch (e) { console.warn('积分读取失败（使用本机记录）', e); }
   updatePointsUI(); return myPoints;
+}
+// 押注时本机同步扣分：服务端 pk_lock_stake 已真实扣除双方 stake，本机必须跟着扣，
+// 否则结算后 refreshPoints 会误判"本机更高"并把云端扣分补登回去（只加不退）。
+// 幂等：同一房间只扣一次，重连/轮询不会重复扣。
+function pkChargeMyStake(code, stake) {
+  stake = Number(stake) || 0;
+  if (!code || stake <= 0) return;
+  const k = 'pvz_pk_bet_charged_' + code;
+  if (LS.get(k, 0) === stake) return;
+  LS.set(k, stake);
+  myPoints = Math.max(0, (Number(myPoints) || 0) - stake);
+  LS.set('pvz_points', myPoints); updatePointsUI();
 }
 // 同一设备、同一奖励标识只能发放一次；本机与云端双重去重
 async function grantOnce(kind, key, amount, reason) {
@@ -1413,7 +1433,9 @@ const state = {
   plants: [], zombies: [], bullets: [], mowers: [], hand: [], selected: -1,
   asked: new Set(), lastTs: 0, spawnAcc: 0, bcastTimer: null, raf: null,
   qUsed: { host: 0, guest: 0 }, lanePlacements: [[], [], [], [], []],
-  stake: 0, settled: false, roomWatch: null, guestDevice: null
+  stake: 0, settled: false, roomWatch: null, guestDevice: null,
+  pkBattleStart: 0, pkPhaseTimer: null, lastPlantTs: 0, pkOtherOnline: true,
+  pkRoomCache: null, snapAcc: 0, pkTimeoutTimer: null
 };
 const lawn = document.getElementById('lawn');
 
@@ -1504,6 +1526,12 @@ function openBlindbox() { /* 与奖励动画复用，点击可提前结束 */
 /* ---------- 种植与放置 ---------- */
 function plantAt(e) {
   if (state.selected < 0 || !state.running) return;
+  if (state.mode === 'pk') {
+    if (pkInQuizPhase()) { toast('前三分钟为答题阶段，请先答题积累卡片', 'warn'); return; }
+    const nowP = performance.now();
+    if (state.lastPlantTs && nowP - state.lastPlantTs < 2000) { toast('种植冷却中，请稍候 2 秒', 'warn'); return; }
+    state.lastPlantTs = nowP;
+  }
   const rect = lawn.getBoundingClientRect();
   const px = ((e.clientX - rect.left) / rect.width) * 100;
   const c = Math.max(0, Math.min(8, Math.floor(px / (100 / 9))));
@@ -1769,7 +1797,8 @@ function showQuestion(q, multi, cb) {
   document.getElementById('quizSubmit').style.display = multi ? 'block' : 'none';
   const tip = document.getElementById('quizResultTip'); if (tip) tip.style.display = 'none';
   disableOptions(false);
-  state.paused = true; // 答题期间植物与僵尸全部停止行动
+  // PK 对战答题时不暂停战斗（区别于闯关模式的答题暂停）
+  if (state.mode !== 'pk') state.paused = true;
   document.getElementById('quizModal').classList.toggle('quiz-right', state.mode === 'pk');
   document.getElementById('quizModal').classList.add('active');
 }
@@ -1868,9 +1897,14 @@ function gainZombie() {
   const pool = Object.values(ZOMBIE_DEFS).concat(shared);
   const def = pool[Math.floor(Math.random() * pool.length)];
   if (state.mode === 'pk' && state.role === 'guest') {
+    // 僵尸方增强：答对获得的僵尸 血量+20% / 速度+10%
+    const buffed = Object.assign({}, def, {
+      hp: Math.round((def.hp || 200) * 1.2),
+      speed: +(((def.speed || .32) * 1.1).toFixed(3))
+    });
     window.__pkGuestHand = window.__pkGuestHand || [];
-    window.__pkGuestHand.push(Object.assign({}, def));
-    renderPKGuestHand(); showReward(def, 'zombie');
+    window.__pkGuestHand.push(buffed);
+    renderPKGuestHand(); showReward(buffed, 'zombie');
   }
 }
 
@@ -2351,7 +2385,7 @@ function naiwaSpawn(battle) {
   let el = document.getElementById('naiwaPet');
   if (!el) { el = document.createElement('div'); el.id = 'naiwaPet'; document.body.appendChild(el); }
   el.className = ''; el.style.display = ''; el.style.transform = '';
-  el.innerHTML = '<img src="' + cpSrc(NAIWA_IMG.idle[0]) + '" alt="奶娃">';
+  el.innerHTML = '<img src="' + cpSrc(NAIWA_IMG.idle[0]) + '" alt="奶娃" onerror="this.onerror=null;this.outerHTML=String.fromCharCode(128056)">';
   nw = {
     el, img: el.querySelector('img'), battle: !!battle,
     x: window.innerWidth * .5, y: NW.GROUND, vx: 0, vy: 0,
@@ -2370,7 +2404,7 @@ function naiwaSpawn(battle) {
   nwPlay(CP_SEQ.confused, 8, false, () => { if (nw && nw.mode === 'greet') { nw.mode = 'idle'; nwSetImg(NAIWA_IMG.greet); nwPlay(NAIWA_IMG.idle, 1.1, true); } });
   nw.mode = 'greet';
   nw.lastTs = performance.now(); nw.raf = requestAnimationFrame(naiwaLoop);
-  toast(battle ? '🐸 奶娃作战卡已召唤！它乱逛时碰到的前 3 只僵尸会倒下' : '🐸 奶娃来陪你啦，陪伴 10 分钟！');
+  toast(battle ? '🐸 奶娃作战卡已召唤（v3.3）！它乱逛时碰到的前 3 只僵尸会倒下' : '🐸 奶娃来陪你啦（v3.3），陪伴 10 分钟！');
   return nw;
 }
 function useNaiwaPet() { naiwaSpawn(false); }
@@ -2516,7 +2550,7 @@ function nwExplode() {
   nw.el.style.display = 'none';
   for (let i = 0; i < 6; i++) {
     const m = document.createElement('div'); m.className = 'nw-mini';
-    m.innerHTML = '<img src="' + cpSrc(NAIWA_IMG.mini) + '" alt="奶娃">';
+    m.innerHTML = '<img src="' + cpSrc(NAIWA_IMG.mini) + '" alt="奶娃" onerror="this.onerror=null;this.outerHTML=String.fromCharCode(128056)">';
     document.body.appendChild(m);
     const ang = (Math.PI * 2 / 6) * i;
     const sp = 260 + Math.random() * 180;
@@ -2743,6 +2777,94 @@ function defFromKey(key, extra) {
   if (!d && extra) d = { name: extra.name || key, base64: extra.base64, cfg: extra.cfg, hp: extra.hp || 200 };
   return d;
 }
+/* ---------- PK 前三分钟答题阶段 / 暂离重连辅助（v3） ---------- */
+const PK_PREP_MS = 3 * 60 * 1000; // 前三分钟只能答题，不能种植物/放僵尸
+function pkInQuizPhase() {
+  if (state.mode !== 'pk') return false;
+  const left = PK_PREP_MS - (Date.now() - (state.pkBattleStart || Date.now()));
+  return left > 0;
+}
+function pkPhaseTick() {
+  const el = document.getElementById('pkPhaseTip');
+  if (!el || !state.running || state.mode !== 'pk') return;
+  const left = PK_PREP_MS - (Date.now() - (state.pkBattleStart || Date.now()));
+  if (left > 0) {
+    const sec = Math.ceil(left / 1000);
+    el.textContent = '📝 答题阶段 ' + String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+    el.style.color = '#ffd54f';
+  } else {
+    el.textContent = '⚔️ 战斗阶段 · 可种植/放僵尸' + (state.pkOtherOnline === false ? ' · ⏳等待对手返回' : '');
+    el.style.color = '#a5d6a7';
+  }
+}
+// 房主重连后从房间快照恢复战局实体与进度
+function pkApplySnapshot(snap) {
+  if (!snap) return;
+  state.hp = (typeof snap.hp === 'number') ? snap.hp : state.hp;
+  state.kills = snap.kills || 0; state.placed = snap.placed || 0;
+  state.qUsed = snap.qUsed || { host: 0, guest: 0 };
+  state.asked = new Set(snap.asked || []);
+  state.hand = (snap.hostHand || []).map(d => Object.assign({}, d));
+  lawn.innerHTML = ''; state.plants = []; state.zombies = []; state.bullets = [];
+  (snap.plants || []).forEach(p => {
+    const d = defFromKey(p.key, p);
+    const el = makeEntity('plant', artFor(d), p.row, p.leftPct);
+    if (isDefensive(d)) hpBar(el).style.width = Math.max(0, (p.hp || 0) / (p.maxhp || 1) * 100) + '%';
+    state.plants.push({ def: d, row: p.row, col: p.col, x: p.x, leftPct: p.leftPct, hp: p.hp, maxhp: p.maxhp, cd: 0, el, lastAttack: 0 });
+  });
+  (snap.zombies || []).forEach(z => {
+    const d = defFromKey(z.key, z);
+    const el = makeEntity('zombie', artFor(d), z.row, z.x);
+    const zz = { def: d, id: z.id || ('z' + Math.random()), row: z.row, x: z.x, hp: z.hp, maxhp: z.maxhp, el, lastHit: 0, slowUntil: 0, stunUntil: 0, mushroomUntil: 0 };
+    state.zombies.push(zz);
+    hpBar(el).style.width = Math.max(0, (z.hp || 0) / (z.maxhp || 1) * 100) + '%';
+  });
+  (snap.bullets || []).forEach(b => {
+    const el = document.createElement('div'); el.className = 'bullet';
+    el.textContent = b.slow ? '❄️' : '🟢';
+    el.style.top = (b.row * 20 + 7) + '%'; el.style.left = (b.x - 7) + '%';
+    lawn.appendChild(el); state.bullets.push({ el, row: b.row, x: b.x, dmg: 20, slow: !!b.slow, stun: false });
+  });
+}
+
+/* ---------- PK v3：暂离重连 / 超时判胜 / 重连入口 ---------- */
+let _pkTimeoutLast = 0;
+// 对手暂离时，在线方每 3 秒请求一次服务端超时判胜（服务端校验满 5 分钟才结算）
+async function pkTimeoutCheck() {
+  if (!sb || !state.room || !state.running || state.pkOtherOnline !== false) return;
+  const now = Date.now();
+  if (now - _pkTimeoutLast < 3000) return;
+  _pkTimeoutLast = now;
+  try {
+    const { data } = await sb.rpc('pk_timeout_win', { p_code: state.room, p_online_device: getDeviceKey() });
+    if (data === 'settled') {
+      state.running = false; state.settled = true; stopPKTimers();
+      try { Audio8.playSfx('win'); } catch (e) {}
+      document.getElementById('resultTitle').textContent = '🏆 对手超时未返回，自动获胜！';
+      document.getElementById('resultScore').textContent = '房间 ' + state.room + ' · 奖池 ' + ((state.stake || 0) * 2) + ' 分';
+      document.getElementById('rewardNotice').textContent = '对手暂离超过 5 分钟未返回，系统已自动结算。';
+      const ca = document.getElementById('pkConfirmArea'); if (ca) ca.style.display = 'none';
+      document.getElementById('resultModal').classList.add('active');
+      refreshPoints(true);
+    }
+  } catch (e) { console.warn('超时判胜检查失败', e); }
+}
+// 大厅刷新"返回未结束房间"按钮
+function refreshPkRejoinUI() {
+  const code = LS.get('pvz_pk_last_room', '');
+  const wrap = document.getElementById('pkRejoinWrap');
+  const btn = document.getElementById('pkRejoinBtn');
+  const show = !!code;
+  if (wrap) wrap.style.display = show ? 'block' : 'none';
+  if (btn) btn.style.display = show ? 'block' : 'none';
+}
+function pkRejoinLast() {
+  const code = LS.get('pvz_pk_last_room', '');
+  if (!code) { toast('没有可返回的房间', 'warn'); return; }
+  const input = document.getElementById('pkCode'); if (input) input.value = code;
+  pkJoin();
+}
+
 /* ---------- PK 房间：创建/加入 + 赌注托管 + 30 轮答题 ---------- */
 function updatePKQ() {
   const el = document.getElementById('pkQ'); if (!el) return;
@@ -2755,6 +2877,7 @@ function stopPKTimers() {
   if (state.pkWatch) clearInterval(state.pkWatch);
   if (state.roomWatch) clearInterval(state.roomWatch);
   if (state.autoAtkTimer) { clearInterval(state.autoAtkTimer); state.autoAtkTimer = null; }
+  if (state.pkPhaseTimer) { clearInterval(state.pkPhaseTimer); state.pkPhaseTimer = null; }
   state.raf = state.bcastTimer = state.pkWatch = state.roomWatch = null;
 }
 async function pkCreate() {
@@ -2764,6 +2887,7 @@ async function pkCreate() {
   if (bet > pts) { toast('赌注不能超过你拥有的 ' + pts + ' 分', 'warn'); return; }
   const code = String(Math.floor(1000 + Math.random() * 9000));
   state.role = 'host'; state.room = code; state.bet = bet; state.settled = false; state.stake = 0;
+  LS.set('pvz_pk_bet_charged_' + code, 0); // 新房间重置本机押注扣分标记（4位房号可能复用）
   const { error } = await sb.from('pk_rooms').insert({
     code, host_device: getDeviceKey(), host_nick: identity.nickname,
     host_bet: bet, host_points: pts, status: 'waiting'
@@ -2781,6 +2905,21 @@ async function pkJoin() {
   if (!/^\d{4}$/.test(code)) { toast('请输入4位数字房间号', 'warn'); return; }
   const { data: room, error } = await sb.from('pk_rooms').select('*').eq('code', code).maybeSingle();
   if (error || !room) { toast('房间不存在，请核对房间号', 'warn'); return; }
+  const myDev = getDeviceKey();
+  if ((room.status === 'playing' || room.status === 'confirming') && (myDev === room.host_device || myDev === room.guest_device)) {
+    // 暂离重连：恢复身份与战局，不重复锁赌注；房间 watch 会在 playing 时自动 pkStart
+    const { data: roleR, error: e3 } = await sb.rpc('pk_rejoin', { p_code: code, p_device: myDev, p_nick: identity.nickname });
+    if (e3) { toast('重新进入失败：' + e3.message, 'warn'); return; }
+    state.role = roleR; state.room = code; state.stake = room.stake || state.stake;
+    state.settled = false; state.guestDevice = room.guest_device || null;
+    state.roomCache = room;
+    LS.set('pvz_pk_last_room', '');
+    pkSubscribe();
+    enterRoomView();
+    pkWatchRoom();
+    toast('已重新进入房间 ' + code + '，正在恢复战局…');
+    return;
+  }
   if (room.status !== 'waiting') { toast('该房间已开始或已结束', 'warn'); return; }
   if (room.host_device === getDeviceKey()) { toast('不能和自己对战', 'warn'); return; }
   const bet = Math.max(0, Math.floor(Number(room.host_bet) || 0)); // 双方赌注一致，完全由房主决定
@@ -2800,6 +2939,8 @@ async function pkJoin() {
     return;
   }
   state.stake = stake || 0;
+  LS.set('pvz_pk_bet_charged_' + code, 0); // 新加入房间重置标记
+  pkChargeMyStake(code, state.stake);      // 本机同步扣押注，防止结算时被旧分补登抹掉
   enterRoomView();   // 加入后进入房间等待界面（双方已到齐）
   updateRoomView({ code, host_device: room.host_device, host_nick: room.host_nick, host_bet: bet,
     guest_device: getDeviceKey(), guest_nick: identity.nickname, stake: state.stake, status: 'ready' });
@@ -2813,6 +2954,16 @@ function pkWatchRoom() {
     const { data: room } = await sb.from('pk_rooms').select('*').eq('code', state.room).maybeSingle();
     if (!room) return;
     state.guestDevice = room.guest_device || state.guestDevice;
+    state.roomCache = room;
+    // 双方押注在服务端已真实扣除，本机同步扣一次（幂等），房主/客机都覆盖
+    if (room.stake > 0) pkChargeMyStake(state.room, room.stake);
+    // 对战中：同步对手在线状态 + 阶段提示 + 超时判胜检测
+    if (state.running && state.mode === 'pk') {
+      const otherOn = state.role === 'host' ? room.guest_online : room.host_online;
+      state.pkOtherOnline = (otherOn !== false);
+      pkPhaseTick();
+      pkTimeoutCheck();
+    }
     // 房间等待界面：实时刷新双方在线状态
     if (!state.running) updateRoomView(room);
     if (room.status === 'playing' && !state.running) {
@@ -2822,10 +2973,12 @@ function pkWatchRoom() {
     } else if (room.status === 'finished' || room.status === 'refunded') {
       clearInterval(state.roomWatch);
       const ci = document.getElementById('pkConfirmInfo');
-      if (ci) ci.textContent = room.status === 'refunded'
-        ? '双方未完成一致确认，已退还双方押注。'
-        : '结算完成：' + (room.winner === getDeviceKey() ? '你获胜，奖池已到账。' : '对方获胜，奖池已发放。');
-      refreshPoints();
+      if (ci) ci.textContent = room.winner === 'draw'
+        ? '双方退出，本局平局，押注已原路退回。'
+        : (room.status === 'refunded'
+          ? '双方未完成一致确认，已退还双方押注。'
+          : '结算完成：' + (room.winner === getDeviceKey() ? '你获胜，奖池已到账。' : '对方获胜，奖池已发放。'));
+      refreshPoints(true);
     }
   }, 700);
 }
@@ -2941,12 +3094,24 @@ function pkStart() {
       else if ((state.qUsed.guest >= 30 || state.placed >= 30) && state.zombies.length === 0) pkGameOver('host');
     }, 300);
   } else {
-    window.__pkGuestHand = [Object.assign({}, ZOMBIE_DEFS.normal)];
+    const z0 = Object.assign({}, ZOMBIE_DEFS.normal, { hp: Math.round(ZOMBIE_DEFS.normal.hp * 1.2), speed: +(ZOMBIE_DEFS.normal.speed * 1.1).toFixed(3) });
+    window.__pkGuestHand = [Object.assign({}, z0), Object.assign({}, z0)];
     lawn.onclick = guestLawnClick; renderPKGuestHand();
   }
+  // 统一计时基准：服务端 battle_start（UTC epoch ms），无则用本地时间
+  const rc = state.roomCache || {};
+  state.pkBattleStart = rc.battle_start ? Date.parse(rc.battle_start) : Date.now();
+  if (!state.pkBattleStart || isNaN(state.pkBattleStart)) state.pkBattleStart = Date.now();
+  // 暂离重连：用房间快照覆盖初始战局
+  if (rc.snapshot) {
+    try { pkApplySnapshot(rc.snapshot); } catch (e) { console.warn('恢复战局快照失败', e); }
+  }
+  // 阶段提示计时器（500ms 刷新倒计时）
+  if (state.pkPhaseTimer) clearInterval(state.pkPhaseTimer);
+  state.pkPhaseTimer = setInterval(pkPhaseTick, 500); pkPhaseTick();
   updateTopbar(); updatePKQ(); refreshPoints();
   state.lastTs = performance.now(); state.raf = requestAnimationFrame(tick);
-  toast('对战开始！双方各 30 轮答题，答对获得' + (state.role === 'host' ? '植物' : '僵尸') + '卡牌');
+  toast('对战开始！前 3 分钟为答题阶段，答对获得' + (state.role === 'host' ? '植物' : '僵尸') + '卡牌');
 }
 function broadcastPK() {
   if (!state.channel || state.role !== 'host') return;
@@ -2956,6 +3121,20 @@ function broadcastPK() {
     bullets: state.bullets.map(b => ({ row: b.row, x: b.x, slow: b.slow })),
     hp: state.hp, kills: state.kills, placed: state.placed, maxZ: state.maxZ, qUsed: state.qUsed
   } });
+  // 每约 3 秒（25 次广播）把战局摘要存入房间，供暂离重连恢复
+  state.snapAcc = (state.snapAcc || 0) + 1;
+  if (state.snapAcc >= 25 && sb && state.room) {
+    state.snapAcc = 0;
+    const snap = {
+      hp: state.hp, kills: state.kills, placed: state.placed,
+      qUsed: state.qUsed, asked: Array.from(state.asked || []),
+      hostHand: state.hand.map(d => Object.assign({}, d)),
+      plants: state.plants.map(p => ({ key: p.def.key, name: p.def.name, base64: p.def.base64, cfg: p.def.cfg, row: p.row, col: p.col, x: p.x, leftPct: p.leftPct, hp: p.hp, maxhp: p.maxhp })),
+      zombies: state.zombies.map(z => ({ key: z.def.key, name: z.def.name, base64: z.def.base64, cfg: z.def.cfg, id: z.id, row: z.row, x: z.x, hp: z.hp, maxhp: z.maxhp })),
+      bullets: state.bullets.map(b => ({ row: b.row, x: b.x, slow: b.slow }))
+    };
+    try { sb.rpc('pk_save_snapshot', { p_code: state.room, p_device: getDeviceKey(), p_snapshot: snap }).catch(() => {}); } catch (e) {}
+  }
 }
 function renderPKSnapshot(s) {
   if (!s) return;
@@ -2981,9 +3160,10 @@ function renderPKSnapshot(s) {
 // 僵尸方自主选择进攻路线；同一路 5 秒内最多放 3 只
 function placeZombieAtRow(row) {
   if (state.role !== 'guest' || !state.channel || !state.running) return false;
+  if (pkInQuizPhase()) { toast('前三分钟为答题阶段，请先答题积累卡片', 'warn'); return false; }
   const now = Date.now();
   state.lanePlacements[row] = (state.lanePlacements[row] || []).filter(t => now - t < 5000);
-  if (state.lanePlacements[row].length >= 3) { toast('同一路 5 秒内最多放置 3 只僵尸', 'warn'); return false; }
+  if (state.lanePlacements[row].length >= 5) { toast('同一路 5 秒内最多放置 5 只僵尸', 'warn'); return false; }
   const hand = window.__pkGuestHand || [];
   const idx = state.selected >= 0 ? state.selected : hand.length - 1;
   const def = hand[idx]; if (!def) { toast('还没有僵尸卡牌，先去右上角答题', 'warn'); return false; }
@@ -3001,7 +3181,7 @@ function guestLawnClick(e) {
 }
 function toggleAutoAttack() {
   if (state.autoAtkTimer) { clearInterval(state.autoAtkTimer); state.autoAtkTimer = null; toast('已关闭自动进攻'); return; }
-  toast('自动进攻已开启：僵尸将自主选择进攻路线（同路 5 秒最多 3 只）');
+  toast('自动进攻已开启：僵尸将自主选择进攻路线（同路 5 秒最多 5 只）');
   state.autoAtkTimer = setInterval(() => {
     if (!state.running || state.role !== 'guest' || !state.channel) { clearInterval(state.autoAtkTimer); state.autoAtkTimer = null; return; }
     if (!(window.__pkGuestHand || []).length) return;
@@ -3009,7 +3189,7 @@ function toggleAutoAttack() {
       const row = Math.floor(Math.random() * 5);
       const now = Date.now();
       state.lanePlacements[row] = (state.lanePlacements[row] || []).filter(t => now - t < 5000);
-      if (state.lanePlacements[row].length >= 3) continue;
+      if (state.lanePlacements[row].length >= 5) continue;
       if (placeZombieAtRow(row)) break;
     }
   }, 900);
@@ -3039,7 +3219,7 @@ async function pkGameOver(winner) {
     }
   }
   pkResult(winner === state.role, pot, winnerDevice, state.role === 'host');
-  refreshPoints();
+  refreshPoints(true);
 }
 function pkResult(win, pot, winnerDevice, submitted) {
   if (state.settled) return;
@@ -3070,7 +3250,7 @@ async function pkSubmitResult(agree) {
       ? '⚠️ 双方结果不一致，已退还双方积分。'
       : '已提交，等待对方确认…';
   document.getElementById('rewardNotice').textContent = '';
-  refreshPoints();
+  refreshPoints(true);
 }
 async function pkRefundRoom() {
   if (!sb || !state.room) return;
@@ -3080,25 +3260,58 @@ async function pkRefundRoom() {
   if (ci) ci.textContent = '已取消对局，双方押注已退还。';
   document.getElementById('rewardNotice').textContent = '';
   toast('已退还双方积分');
-  refreshPoints();
+  refreshPoints(true);
+}
+// 双方退出=平局：房间结束、押注原路退回，给最后退出方明确的结算弹窗
+function pkShowDrawResult(code) {
+  state.running = false; state.settled = true;
+  try { stopPKTimers(); } catch (e) {}
+  try { Audio8.playSfx('win'); } catch (e) {}
+  const rt = document.getElementById('resultTitle');
+  const rs = document.getElementById('resultScore');
+  const rn = document.getElementById('rewardNotice');
+  if (rt) rt.textContent = '🤝 双方退出 · 本局平局';
+  if (rs) rs.textContent = '房间 ' + code + ' · 押注 ' + (Number(state.stake) || 0) + ' 分已原路退回';
+  if (rn) rn.textContent = '没有分出胜负，双方押金各自退回原账户，谁也不输谁也不赢。';
+  const ca = document.getElementById('pkConfirmArea'); if (ca) ca.style.display = 'none';
+  const rm = document.getElementById('resultModal'); if (rm) rm.classList.add('active');
+  try { refreshPoints(true); } catch (e) {}
 }
 function pkExit() {
-  // 先记录房间号，立即同步清理并返回初始界面——绝不让网络退款请求阻塞返回
+  // 对战中退出 = 暂离：保留房间与押注，记住房间号供原号返回；双方都暂离时服务端自动退款散伙
   const code = state.room;
+  const wasPlaying = state.running && state.mode === 'pk';
   state.running = false;
   stopPKTimers();
   closeModal('resultModal');
   if (state.channel) { try { state.channel.unsubscribe(); } catch (e) {} state.channel = null; }
   backToLevels();
-  // 退款放到后台：即使网络超时/卡住也不影响界面返回；带 8 秒超时兜底
-  if (code && sb && getDeviceKey()) {
-    try {
-      Promise.race([
-        sb.rpc('pk_cancel_confirm', { p_code: code, p_device: getDeviceKey() }),
-        new Promise(res => setTimeout(() => res({ __timeout: true }), 8000))
-      ]).then(() => { try { refreshPoints(); } catch (e) {} })
-        .catch(e => console.warn('PK退款取消失败', e));
-    } catch (e) { console.warn('PK退款请求异常', e); }
+  if (!code || !sb || !getDeviceKey()) return;
+  if (wasPlaying) {
+    LS.set('pvz_pk_last_room', code);
+    Promise.race([
+      sb.rpc('pk_mark_left', { p_code: code, p_device: getDeviceKey() }),
+      new Promise(res => setTimeout(() => res({ __data: { __timeout: true } }), 8000))
+    ]).then(r => {
+      const d = r && r.data !== undefined ? r.data : r;
+      if (r && r.error) {
+        // SQL 补丁未部署（无 pk_mark_left）：降级为原退款退房间，避免房间卡死
+        try { sb.rpc('pk_cancel_confirm', { p_code: code, p_device: getDeviceKey() }); } catch (e) {}
+        LS.set('pvz_pk_last_room', '');
+      } else if (d === 'draw' || d === 'refunded') {
+        LS.set('pvz_pk_last_room', '');
+        pkShowDrawResult(code);
+      }
+      try { refreshPoints(true); } catch (e) {}
+    }).catch(e => console.warn('PK暂离标记失败', e));
+    toast('已暂离，可在大厅凭房间 ' + code + ' 继续；5 分钟内不返回对手将自动获胜');
+  } else {
+    // 未开战/已结算退出：取消房间并退款
+    Promise.race([
+      sb.rpc('pk_cancel_confirm', { p_code: code, p_device: getDeviceKey() }),
+      new Promise(res => setTimeout(() => res({ __timeout: true }), 8000))
+    ]).then(() => { try { refreshPoints(true); } catch (e) {} })
+      .catch(e => console.warn('PK退款取消失败', e));
   }
 }
 
