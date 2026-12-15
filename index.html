@@ -763,6 +763,7 @@ body.detective-fs .detective-fs-bar{display:block}
     <button class="tab-btn" data-tab="points" onclick="teacherTab('points')">💰 发积分</button>
     <button class="tab-btn" data-tab="ledger" onclick="teacherTab('ledger')">📒 积分管理</button>
     <button class="tab-btn" data-tab="detective" onclick="teacherTab('detective')">🕵️ 探案管理</button>
+    <button class="tab-btn" data-tab="levelprog" onclick="teacherTab('levelprog')">🏁 通关进度</button>
     <button class="tab-btn" data-tab="notice" onclick="teacherTab('notice')">📢 公告</button>
   </div>
 
@@ -932,10 +933,16 @@ body.detective-fs .detective-fs-bar{display:block}
   </div>
 
   <div class="panel" id="panel-detective">
-    <div class="tip" style="color:#546e7a;margin-bottom:12px">统计探案实验室每个关卡的通过人数（按学生设备去重）。通过记录在云端，学生通关后自动计入。</div>
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">查看探案实验室每个关卡的通关学生名单（按设备去重，来自云端 detective_clears）。学生通关后自动上报；名单展示姓名／昵称／班级，未登记身份的设备显示设备尾号。</div>
     <div class="stat-row" id="detectiveStats"></div>
     <h3 style="margin:20px 0 10px">🕵️ 各关卡通过人数</h3>
-    <div class="scroll-x"><table class="data-table"><thead><tr><th>关卡</th><th>案件名称</th><th>通过人数</th></tr></thead><tbody id="detectiveBody"></tbody></table></div>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>关卡</th><th>案件名称</th><th>通过人数</th><th>通关学生</th></tr></thead><tbody id="detectiveBody"></tbody></table></div>
+  </div>
+
+  <div class="panel" id="panel-levelprog">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">闯关模式每关首次通关自动上报云端（设备+关卡），不受本地缓存和答题记录条数限制。按学生显示已通关的最高关卡与逐关明细。</div>
+    <div class="stat-row" id="levelProgStats"></div>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>姓名</th><th>昵称</th><th>班级</th><th>最高通关</th><th>逐关明细</th><th>当前积分</th></tr></thead><tbody id="levelProgBody"></tbody></table></div>
   </div>
 </div>
 
@@ -1791,6 +1798,13 @@ function gameOver(win) {
     submitScoreToCloud();
     // 每关首次通关奖励 50 积分；同一设备重复通关不再发放
     grantOnce('level', 'L' + state.level, 50, '通关第' + state.level + '关');
+    // 通关记录上云：登记"设备+关卡"，供教师端查看真实进度（失败不影响本地游戏）
+    if (sb && identity) {
+      sb.rpc('record_level_clear', {
+        p_device: getDeviceKey(), p_level: state.level,
+        p_nick: identity.nickname, p_real: identity.realName
+      }).catch(e => console.warn('通关记录上报失败', e));
+    }
   }
   document.getElementById('resultTitle').textContent = win ? '🎉 守住了草坪！' : '💀 草坪失守';
   document.getElementById('resultScore').textContent = '本局得分：' + state.score + ' · 击退 ' + state.kills + ' 只僵尸';
@@ -3517,6 +3531,7 @@ function pkExit() {
 let ALL_WRONG = [], ALL_FEEDBACK = [], ALL_SHARED = [], ALL_STUDENTS = [], ALL_CHESTS = [], ALL_ATTEMPTS = [], ALL_CONSENTS = [], FILTERED_WRONG = [];
 let ALL_POINTS = [], ALL_GRANTS = [], ALL_NOTICES = [];
 let ALL_LEDGER = [], ALL_DETECTIVE_CLEARS = [], ALL_PK = [], ALL_CHAR_FB = [], ALL_REDEEMS = [];
+let ALL_LEVEL_CLEARS = [];
 
 /* ---------- 教师端：向指定学生发放积分 ---------- */
 function grantStudentOptions() {
@@ -3678,21 +3693,90 @@ function renderLedgerTable() {
   body.innerHTML = rows.length ? rows.map(r => `<tr><td>${escapeHTML(String(r.t || '').slice(0, 16).replace('T', ' '))}</td><td>${r.src}</td><td style="color:${r.amt >= 0 ? '#2e7d32' : '#c62828'};font-weight:800">${r.amt >= 0 ? '+' : ''}${r.amt}</td><td>${escapeHTML(r.note)}</td></tr>`).join('')
     : '<tr><td colspan="4" style="text-align:center;color:#999">没有可追溯的积分来源记录</td></tr>';
 }
-/* ===== 探案实验室管理：每关通过人数（按设备去重） ===== */
+/* ===== 探案实验室管理：每关通关学生名单（按设备去重，云端 detective_clears） ===== */
 function renderDetectiveManage() {
   const body = document.getElementById('detectiveBody'); if (!body) return;
   const names = { 1: '《雨夜斑马线》', 2: '《牛顿电梯·死亡自由落体》' };
-  const counts = {};
+  // 身份映射：students + student_points（detective_clears 仅存 device_key，需按设备反查真人）
+  const idmap = {};
+  (ALL_STUDENTS || []).forEach(s => { if (s.device_key) idmap[s.device_key] = { real: s.real_name || '', nick: s.nickname || '', cls: s.class_name || '' }; });
+  (ALL_POINTS || []).forEach(p => {
+    if (!p.device_key) return;
+    if (!idmap[p.device_key]) idmap[p.device_key] = { real: '', nick: '', cls: '' };
+    if (p.real_name) idmap[p.device_key].real = p.real_name;
+    if (p.nickname) idmap[p.device_key].nick = p.nickname;
+    if (p.class_name) idmap[p.device_key].cls = p.class_name;
+  });
+  // 按关卡分组：device -> 最近一次通关时间（去重）
+  const byLv = {};
   (ALL_DETECTIVE_CLEARS || []).forEach(x => {
     const lv = Number(x.level) || 1;
-    if (!counts[lv]) counts[lv] = new Set();
-    counts[lv].add(x.device_key);
+    if (!byLv[lv]) byLv[lv] = new Map();
+    const t = String(x.created_at || '').slice(0, 16).replace('T', ' ');
+    const prev = byLv[lv].get(x.device_key);
+    if (!prev || t > prev) byLv[lv].set(x.device_key, t);
   });
-  const levels = Array.from(new Set(Object.keys(counts).map(Number).concat([1, 2]))).sort((a, b) => a - b);
+  const levels = Array.from(new Set(Object.keys(byLv).map(Number).concat([1, 2]))).sort((a, b) => a - b);
   const total = new Set((ALL_DETECTIVE_CLEARS || []).map(x => x.device_key)).size;
-  body.innerHTML = levels.map(lv => `<tr><td>第 ${lv} 关</td><td>${escapeHTML(names[lv] || ('探案关卡 ' + lv))}</td><td><b>${counts[lv] ? counts[lv].size : 0}</b> 人</td></tr>`).join('');
+  body.innerHTML = levels.map(lv => {
+    const devs = byLv[lv] || new Map();
+    const chips = Array.from(devs.entries()).map(([d, t]) => {
+      const inf = idmap[d] || {};
+      const label = inf.real || inf.nick || ('设备' + String(d).slice(-6));
+      const meta = [inf.nick && inf.real ? '@' + inf.nick : '', inf.cls].filter(Boolean).join(' · ');
+      return '<span class="sent-badge" style="margin:2px 5px 2px 0;display:inline-block">' + escapeHTML(label)
+        + (meta ? '<small style="opacity:.7"> ' + escapeHTML(meta) + '</small>' : '')
+        + '<small style="opacity:.6"> (' + escapeHTML(t) + ')</small></span>';
+    }).join('');
+    return `<tr><td>第 ${lv} 关</td><td>${escapeHTML(names[lv] || ('探案关卡 ' + lv))}</td><td class="c"><b>${devs.size}</b> 人</td><td>${chips || '<span style="color:#999">暂无</span>'}</td></tr>`;
+  }).join('');
   const stats = document.getElementById('detectiveStats');
   if (stats) stats.innerHTML = '<div class="stat-box"><div class="n">' + total + '</div><div class="l">参与并通过的学生</div></div><div class="stat-box"><div class="n">' + (ALL_DETECTIVE_CLEARS || []).length + '</div><div class="l">累计通关次数</div></div>';
+}
+
+/* ===== 闯关通关进度：按学生显示真实通关关卡（云端 level_clears） ===== */
+function renderLevelProgress() {
+  const body = document.getElementById('levelProgBody'); if (!body) return;
+  // 身份映射：students + student_points
+  const idmap = {};
+  (ALL_STUDENTS || []).forEach(s => { if (s.device_key) idmap[s.device_key] = { real: s.real_name || '', nick: s.nickname || '', cls: s.class_name || '' }; });
+  (ALL_POINTS || []).forEach(p => {
+    if (!p.device_key) return;
+    if (!idmap[p.device_key]) idmap[p.device_key] = { real: '', nick: '', cls: '' };
+    if (p.real_name) idmap[p.device_key].real = p.real_name;
+    if (p.nickname) idmap[p.device_key].nick = p.nickname;
+    if (p.class_name) idmap[p.device_key].cls = p.class_name;
+  });
+  const byDev = {};
+  (ALL_LEVEL_CLEARS || []).forEach(x => {
+    if (!x.device_key) return;
+    if (!byDev[x.device_key]) byDev[x.device_key] = { levels: new Set(), last: '' };
+    byDev[x.device_key].levels.add(Number(x.level) || 0);
+    const t = String(x.created_at || '').slice(0, 16).replace('T', ' ');
+    if (t > byDev[x.device_key].last) byDev[x.device_key].last = t;
+  });
+  const list = Object.keys(byDev).map(d => {
+    const lv = Array.from(byDev[d].levels).filter(x => x > 0).sort((a, b) => a - b);
+    return { dev: d, lv, top: lv.length ? lv[lv.length - 1] : 0, last: byDev[d].last,
+             info: idmap[d] || { real: '', nick: '', cls: '' },
+             points: ((ALL_POINTS || []).find(p => p.device_key === d) || {}).points };
+  }).sort((a, b) => (b.top - a.top) || (b.lv.length - a.lv.length));
+  body.innerHTML = list.map(x =>
+    `<tr><td><b>${escapeHTML(x.info.real || '未知')}</b></td><td>${escapeHTML(x.info.nick || '')}</td>`
+    + `<td>${escapeHTML(x.info.cls || '')}</td>`
+    + `<td class="c"><span class="sent-badge">第 ${x.top} 关</span></td>`
+    + `<td class="c">${x.lv.map(n => '第' + n + '关').join('、') || '—'}</td>`
+    + `<td class="c">${x.points == null ? '—' : escapeHTML(x.points)}</td></tr>`
+  ).join('') || '<tr><td colspan="6" style="text-align:center;color:#999">暂无通关记录（学生通关后自动上报）</td></tr>';
+  const stats = document.getElementById('levelProgStats');
+  const maxLv = list.reduce((m, x) => Math.max(m, x.top), 0);
+  const allPass = {};
+  (ALL_LEVEL_CLEARS || []).forEach(x => { const lv = Number(x.level) || 0; if (lv > 0) allPass[lv] = (allPass[lv] || 0) + 1; });
+  if (stats) stats.innerHTML =
+    '<div class="stat-box"><div class="n">' + list.length + '</div><div class="l">有通关记录的学生</div></div>'
+    + '<div class="stat-box"><div class="n">' + (ALL_LEVEL_CLEARS || []).length + '</div><div class="l">累计通关记录</div></div>'
+    + '<div class="stat-box"><div class="n">第' + maxLv + '关</div><div class="l">全班最高进度</div></div>'
+    + [1, 2, 3, 4].map(lv => '<div class="stat-box"><div class="n">' + (allPass[lv] || 0) + '</div><div class="l">通过第' + lv + '关</div></div>').join('');
 }
 
 function teacherTab(tab) {
@@ -3717,7 +3801,7 @@ async function loadTeacherData() {
   if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = '加载中…'; }
   try {
     // 降低 quiz_attempts 上限：1000 行就有 300KB+，20000 行在网络差时必超时
-    const [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd] = await Promise.all([
+    const [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd, lc] = await Promise.all([
       _safeQuery(sb.from('wrong_questions').select('*').order('id', { ascending: false }).limit(3000), '错题'),
       _safeQuery(sb.from('feedbacks').select('*').order('id', { ascending: false }).limit(500), '意见箱'),
       _safeQuery(sb.from('shared_chars').select('*').order('id', { ascending: false }).limit(200), '共享角色'),
@@ -3732,13 +3816,15 @@ async function loadTeacherData() {
       _safeQuery(sb.from('detective_clears').select('*').limit(5000), '探案通关'),
       _safeQuery(sb.from('pk_rooms').select('*').limit(5000), 'PK记录'),
       _safeQuery(sb.from('char_feedback').select('*').order('id', { ascending: false }).limit(5000), '角色反馈'),
-      _safeQuery(sb.from('item_redemptions').select('*').order('id', { ascending: false }).limit(5000), '兑换记录')
+      _safeQuery(sb.from('item_redemptions').select('*').order('id', { ascending: false }).limit(5000), '兑换记录'),
+      _safeQuery(sb.from('level_clears').select('*').limit(20000), '通关记录')
     ]);
     ALL_WRONG = w.data || []; ALL_FEEDBACK = f.data || []; ALL_SHARED = s.data || [];
     ALL_STUDENTS = st.data || []; ALL_CHESTS = ch.data || []; ALL_ATTEMPTS = att.data || []; ALL_CONSENTS = cs.data || [];
     ALL_POINTS = pt.data || []; ALL_GRANTS = gr.data || []; ALL_NOTICES = nt.data || [];
     ALL_LEDGER = lg.data || []; ALL_DETECTIVE_CLEARS = dc.data || []; ALL_PK = pk.data || []; ALL_CHAR_FB = cfb.data || []; ALL_REDEEMS = rd.data || [];
-    const failed = [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd].filter(x => x.__failed);
+    ALL_LEVEL_CLEARS = lc.data || [];
+    const failed = [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd, lc].filter(x => x.__failed);
     if (s.error && !s.__failed) { ALL_SHARED = []; toast('共享角色表字段未完成初始化，请执行 supabase_setup.sql', 'warn'); }
     if (gr.error && !gr.__failed || nt.error && !nt.__failed) toast('发积分/公告表未初始化，请执行 教师积分与公告.sql', 'warn');
     if (w.error && !w.__failed) toast('错题表字段异常，请执行 supabase_setup.sql', 'warn');
@@ -3746,8 +3832,8 @@ async function loadTeacherData() {
     document.getElementById('filterTag').innerHTML = '<option value="all">全部</option>' + tags.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     renderWrongTable(); renderRateTable(); renderStudentList(); renderFeedback(); renderAudit(); renderChestPanel(); renderConsentTable();
     renderGrantSelect(); renderGrantTable(); renderNoticeList();
-    renderLedgerSelect(); renderDetectiveManage(); renderCharFeedback(); renderRedemptions();
-    if (failed.length) toast('教师端已加载（' + (15 - failed.length) + '/15 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
+    renderLedgerSelect(); renderDetectiveManage(); renderCharFeedback(); renderRedemptions(); renderLevelProgress();
+    if (failed.length) toast('教师端已加载（' + (16 - failed.length) + '/16 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
     else toast('教师端数据已加载');
   } catch (e) { console.warn(e); toast('数据加载失败：' + e.message, 'danger'); }
   finally {
@@ -4057,7 +4143,11 @@ function renderChestPanel() {
   const kw = (document.getElementById('chestSearch') || {}).value || '';
   const shown = list.filter(s => !kw || ((s.real || '') + (s.nick || '') + (s.cls || '')).toLowerCase().indexOf(String(kw).toLowerCase()) >= 0);
   sel.innerHTML = shown.length
-    ? shown.map(s => `<option value="${escapeHTML(s.device)}">${escapeHTML(s.real || '未知')}（${escapeHTML(s.nick || '未填昵称')}）${s.cls ? ' · ' + escapeHTML(s.cls) : ''}</option>`).join('')
+    ? shown.map(s => {
+        const pt = (ALL_POINTS || []).find(p => p.device_key === s.device);
+        const ptsLabel = pt ? ' · ' + (Number(pt.points) || 0) + '分' : '';
+        return `<option value="${escapeHTML(s.device)}">${escapeHTML(s.real || '未知')}（${escapeHTML(s.nick || '未填昵称')}）${s.cls ? ' · ' + escapeHTML(s.cls) : ''}${ptsLabel}</option>`;
+      }).join('')
     : '<option value="">没有匹配的学生</option>';
   const body = document.getElementById('chestBody');
   if (body) body.innerHTML = (ALL_CHESTS || []).map(c =>
