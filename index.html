@@ -116,17 +116,17 @@ body.teacher-locked .gate-card input,body.teacher-locked .gate-card .gate-submit
 .bullet{font-size:17px;z-index:12;filter:drop-shadow(0 0 5px rgba(255,255,255,.7));width:20px;height:20px;}
 /* ===== 奶娃桌面宠物 v2（NaiWaChatPet 高清素材，陪伴卡 / 作战卡通用） ===== */
 /* 关键：容器宽高比 118:234 ≈ 素材 260:515，object-fit:contain 保证完整显示不裁切 */
-#naiwaPet{position:fixed;left:10px;top:10px;width:118px;height:234px;z-index:150;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35));will-change:left,top,transform;transition:none;transform-origin:center bottom;}
-#naiwaPet.dragging{cursor:grabbing;}
-#naiwaPet img{width:100%;height:100%;object-fit:contain;object-position:center bottom;pointer-events:none;display:block;}
-#naiwaPet.nw-belly img{animation:nwBelly 1s ease-out;}
+.naiwa-pet{position:fixed;left:10px;top:10px;width:118px;height:234px;z-index:150;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35));will-change:left,top,transform;transition:none;transform-origin:center bottom;}
+.naiwa-pet.dragging{cursor:grabbing;}
+.naiwa-pet img{width:100%;height:100%;object-fit:contain;object-position:center bottom;pointer-events:none;display:block;}
+.naiwa-pet.nw-belly img{animation:nwBelly 1s ease-out;}
 @keyframes nwBelly{0%{transform:scaleY(1)}25%{transform:scaleY(.62) scaleX(1.12)}55%{transform:scaleY(1.08) scaleX(.94)}100%{transform:scaleY(1)}}
-#naiwaPet.nw-tilt img{animation:nwTilt 1s ease-out;}
+.naiwa-pet.nw-tilt img{animation:nwTilt 1s ease-out;}
 @keyframes nwTilt{0%,100%{transform:rotate(0)}20%,70%{transform:rotate(-12deg) translateY(4px)}45%{transform:rotate(10deg)}}
-#naiwaPet.nw-attack img{animation:nwAtk .35s ease-out;}
+.naiwa-pet.nw-attack img{animation:nwAtk .35s ease-out;}
 @keyframes nwAtk{0%{transform:scale(1)}40%{transform:scale(1.28) rotate(-10deg)}100%{transform:scale(1)}}
 /* 走路步伐：容器左右轻晃 + 上下颠簸（作用在 img，与容器 scaleX 翻转叠加互不干扰） */
-#naiwaPet.nw-walking img{animation:nwWalk .42s ease-in-out infinite;}
+.naiwa-pet.nw-walking img{animation:nwWalk .42s ease-in-out infinite;}
 @keyframes nwWalk{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-5px) rotate(3deg)}}
 .nw-mini{position:fixed;width:50px;height:100px;z-index:149;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3));will-change:left,top;}
 .nw-mini img{width:100%;height:100%;object-fit:contain;object-position:center bottom;display:block;}
@@ -639,7 +639,18 @@ body.detective-fs .detective-fs-bar{display:block}
   <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="processPhoto(this)">
   <input type="file" id="musicInput" accept="audio/*,video/mp4" style="display:none" onchange="processMusic(this)">
   <div id="photoArea">
-    <button class="btn blue" onclick="document.getElementById('photoInput').click()">📸 选择照片</button>
+    <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:8px">
+      <button class="btn small" id="genModeDirect" onclick="setGenMode('direct')">🖼️ 直接上传（去背景）</button>
+      <button class="btn small gray" id="genModeBlend" onclick="setGenMode('blend')">✨ 系统预处理（融合素材）</button>
+    </div>
+    <div id="directArea">
+      <button class="btn blue" onclick="document.getElementById('photoInput').click()">📸 选择照片（自动去背景）</button>
+    </div>
+    <div id="blendArea" class="hide">
+      <p style="font-size:12px;color:#666;margin:4px 0" id="blendTip"></p>
+      <div id="blendSlots" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"></div>
+      <button class="btn purple small" onclick="doBlend()" style="margin-top:8px">✨ 融合生成形象</button>
+    </div>
   </div>
   <div id="musicArea" class="hide">
     <button class="btn purple" onclick="document.getElementById('musicInput').click()">🎵 上传音乐</button>
@@ -693,6 +704,15 @@ body.detective-fs .detective-fs-bar{display:block}
   <div class="dex-detail hide" id="dexDetail"></div>
 </div></div>
 
+<!-- 新角色反馈 -->
+<div class="modal" id="charFbModal"><div class="modal-card" style="text-align:center;max-width:460px">
+  <button class="modal-close" onclick="closeModal('charFbModal')" title="关闭">✕</button>
+  <h2>💬 新角色反馈</h2>
+  <p id="charFbName" style="font-size:13px;color:#666"></p>
+  <textarea id="charFbContent" rows="4" maxlength="300" placeholder="说说你对这个新植物/新僵尸的想法、建议…" style="width:100%;padding:10px;border-radius:10px;border:1px solid #ccc;font-size:14px"></textarea>
+  <button class="btn orange" onclick="submitCharFeedback()" style="margin-top:10px">发送反馈</button>
+</div></div>
+
 <!-- 我的错题回顾 -->
 <div class="modal" id="myReviewModal"><div class="modal-card wide">
   <button class="modal-close" onclick="closeModal('myReviewModal')" title="关闭">✕</button>
@@ -737,6 +757,8 @@ body.detective-fs .detective-fs-bar{display:block}
     <button class="tab-btn" data-tab="chest" onclick="teacherTab('chest')">🎁 发宝箱</button>
     <button class="tab-btn" data-tab="feedback" onclick="teacherTab('feedback')">💌 意见箱</button>
     <button class="tab-btn" data-tab="audit" onclick="teacherTab('audit')">💎 共享审核</button>
+    <button class="tab-btn" data-tab="charfb" onclick="teacherTab('charfb')">🆕 角色反馈</button>
+    <button class="tab-btn" data-tab="redeem" onclick="teacherTab('redeem')">🛒 兑换记录</button>
     <button class="tab-btn" data-tab="privacy" onclick="teacherTab('privacy')">🛡️ 隐私签署</button>
     <button class="tab-btn" data-tab="points" onclick="teacherTab('points')">💰 发积分</button>
     <button class="tab-btn" data-tab="ledger" onclick="teacherTab('ledger')">📒 积分管理</button>
@@ -815,6 +837,18 @@ body.detective-fs .detective-fs-bar{display:block}
 
   <div class="panel" id="panel-audit">
     <div id="auditList" style="display:flex;flex-wrap:wrap;gap:14px"></div>
+  </div>
+
+  <div class="panel" id="panel-charfb">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">学生对新植物/新僵尸的反馈（角色通过审核后两天内提交）。按角色分组汇总。</div>
+    <div id="charFbSummary" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px"></div>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>时间</th><th>角色</th><th>类型</th><th>真实姓名</th><th>昵称</th><th>内容</th></tr></thead><tbody id="charFbBody"></tbody></table></div>
+  </div>
+
+  <div class="panel" id="panel-redeem">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">学生用积分区道具图鉴自主兑换的记录（改名卡/音乐宝箱 10 分，本地植物/僵尸宝箱 20 分，奶娃宠物/作战卡 50 分）。积分已实时扣除。</div>
+    <div id="redeemSummary" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px"></div>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>时间</th><th>真实姓名</th><th>昵称</th><th>班级</th><th>道具</th><th>花费积分</th></tr></thead><tbody id="redeemBody"></tbody></table></div>
   </div>
 
   <div class="panel" id="panel-privacy">
@@ -2148,6 +2182,7 @@ function updateMusicButton() {
 
 /* ================= 背包与自定义角色 ================= */
 let tempPhotoBase64 = '', tempMusicBase64 = '', tempPhotoCfg = null, currentBoxType = '';
+let genMode = 'direct', blendPhotos = [], tempOrigPhotos = [];
 function addChest(type, silent) {
   const b = LS.get('pvz_backpack', {});
   b[type] = (b[type] || 0) + 1; LS.set('pvz_backpack', b);
@@ -2180,6 +2215,8 @@ function openBox(type) {
   if (!consumeChest(type)) { toast('这个道具用完啦', 'warn'); return; }
   document.getElementById('bagModal').classList.remove('active');
   currentBoxType = type; tempPhotoBase64 = ''; tempMusicBase64 = '';
+  genMode = 'direct'; blendPhotos = []; tempOrigPhotos = [];
+  setGenMode('direct'); renderBlendSlots();
   const music = type === 'music', rename = type === 'rename';
   document.getElementById('boxTitle').textContent = rename ? '🏷️ 改名卡' : (music ? '🎵 音乐宝箱' : '✨ 自定义角色宝箱');
   document.getElementById('boxDesc').textContent = rename ? '使用改名卡修改自己的昵称，修改后立即生效。'
@@ -2231,16 +2268,119 @@ async function useRenameCard() {
     } catch (e) { console.warn('改名同步排行榜失败', e); }
   }
 }
+/* 共享宝箱：两种生成模式 —— 直接上传(去纯色背景) / 系统预处理(多素材融合) */
+function setGenMode(mode) {
+  genMode = mode;
+  tempPhotoBase64 = '';
+  const d = document.getElementById('directArea'), b = document.getElementById('blendArea');
+  if (d) d.classList.toggle('hide', mode !== 'direct');
+  if (b) b.classList.toggle('hide', mode !== 'blend');
+  const bd = document.getElementById('genModeDirect'), bb = document.getElementById('genModeBlend');
+  if (bd) bd.className = 'btn small' + (mode === 'direct' ? '' : ' gray');
+  if (bb) bb.className = 'btn small' + (mode === 'blend' ? '' : ' gray');
+  const pv = document.getElementById('photoPreview'); if (pv) pv.classList.add('hide');
+}
+function renderBlendSlots() {
+  const wrap = document.getElementById('blendSlots'); if (!wrap) return;
+  const isZ = (currentBoxType || '').indexOf('zombie') >= 0;
+  const mats = isZ ? 3 : 2;                 // 植物1张主体+2素材；僵尸1张主体+3素材
+  const label = isZ ? '僵尸素材' : '植物素材';
+  const tip = document.getElementById('blendTip');
+  if (tip) tip.textContent = '上传 1 张人物照片 + ' + mats + ' 张' + label + '照，系统融合为新' + (isZ ? '僵尸' : '植物');
+  const slotStyle = 'display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;min-width:88px';
+  const inputStyle = 'width:80px;font-size:11px';
+  let html = '<label style="' + slotStyle + '"><span>人物照(主体)</span><input type="file" accept="image/*" style="' + inputStyle + '" id="blendSlot0" onchange="onBlendPhoto(this,0)"><span id="blendState0" style="color:#888">未选择</span></label>';
+  for (let i = 1; i <= mats; i++) {
+    html += '<label style="' + slotStyle + '"><span>' + label + i + '</span><input type="file" accept="image/*" style="' + inputStyle + '" id="blendSlot' + i + '" onchange="onBlendPhoto(this,' + i + ')"><span id="blendState' + i + '" style="color:#888">未选择</span></label>';
+  }
+  wrap.innerHTML = html;
+  blendPhotos = [];
+}
+function onBlendPhoto(input, idx) {
+  const f = input.files && input.files[0]; if (!f) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    blendPhotos[idx] = fr.result;
+    const st = document.getElementById('blendState' + idx);
+    if (st) { st.textContent = '✅ 已选择'; st.style.color = '#2e7d32'; }
+  };
+  fr.readAsDataURL(f);
+}
+// 纯前端消除照片周围纯色背景：采样边缘取背景色，颜色距离小于阈值的像素透明化
+function removeBackground(img, maxSide) {
+  const c = document.createElement('canvas');
+  const scale = Math.min(1, (maxSide || 256) / Math.max(img.width, img.height));
+  c.width = Math.max(1, Math.round(img.width * scale));
+  c.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  let data;
+  try { data = ctx.getImageData(0, 0, c.width, c.height); } catch (e) { return c.toDataURL('image/png'); }
+  const px = data.data, W = c.width, H = c.height;
+  const at = (x, y) => { const i = (y * W + x) * 4; return [px[i], px[i + 1], px[i + 2]]; };
+  const pts = [[1,1],[W-2,1],[1,H-2],[W-2,H-2],[Math.floor(W/2),1],[Math.floor(W/2),H-2]];
+  const bg = [0,1,2].map(k => pts.reduce((sum, pt) => sum + at(pt[0], pt[1])[k], 0) / pts.length);
+  const tol = 52;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    const d = Math.sqrt((px[i]-bg[0])**2 + (px[i+1]-bg[1])**2 + (px[i+2]-bg[2])**2);
+    if (d < tol) px[i+3] = 0;
+  }
+  ctx.putImageData(data, 0, 0);
+  return c.toDataURL('image/png');
+}
+// 多素材融合：素材照半透明环绕作底纹，人物照主体居中，加阵营色边框
+function blendPhotosToCanvas(imgs, isZ) {
+  const S = 192;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, S, S);
+  const slots = [[0, 0], [S * 0.55, 0], [S * 0.27, S * 0.55]];
+  imgs.slice(1).forEach((im, i) => {
+    const pos = slots[i % slots.length], sz = S * 0.45;
+    ctx.globalAlpha = 0.62;
+    ctx.drawImage(im, pos[0], pos[1], sz, sz);
+  });
+  ctx.globalAlpha = 1;
+  const ps = S * 0.72;
+  ctx.drawImage(imgs[0], (S - ps) / 2, (S - ps) / 2, ps, ps);
+  ctx.strokeStyle = isZ ? '#607d8b' : '#43a047'; ctx.lineWidth = 5;
+  ctx.strokeRect(2, 2, S - 4, S - 4);
+  return c.toDataURL('image/png');
+}
+async function doBlend() {
+  const isZ = (currentBoxType || '').indexOf('zombie') >= 0;
+  const need = isZ ? 4 : 3;
+  const photos = [];
+  for (let i = 0; i < need; i++) {
+    if (!blendPhotos[i]) { toast('请先上传全部 ' + need + ' 张照片（还差第 ' + (i + 1) + ' 张）', 'warn'); return; }
+    photos.push(blendPhotos[i]);
+  }
+  const imgs = await Promise.all(photos.map(src => new Promise(res => {
+    const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src;
+  })));
+  if (imgs.some(x => !x)) { toast('有图片读取失败，请重新选择', 'warn'); return; }
+  tempOrigPhotos = photos.slice();
+  tempPhotoCfg = null;
+  tempPhotoBase64 = blendPhotosToCanvas(imgs, isZ);
+  const cv = document.getElementById('qCanvas'), ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64);
+  const im = new Image();
+  im.onload = () => ctx.drawImage(im, 0, 0, 64, 64);
+  im.src = tempPhotoBase64;
+  document.getElementById('photoArea').classList.add('hide');
+  document.getElementById('photoPreview').classList.remove('hide');
+}
 async function processPhoto(input) {
   const f = input.files[0]; if (!f) return;
   const fr = new FileReader();
   fr.onload = async () => {
     const img = new Image();
     img.onload = async () => {
-      const isZ = (currentBoxType || '').indexOf('zombie') >= 0;
-      // 画风一致：提取照片主色 → 套内置卡通模板 → 用同一渲染器生成形象，而不是直接贴照片
-      tempPhotoCfg = photoToCartoonCfg(img, isZ);
-      tempPhotoBase64 = await cfgToCanvas(tempPhotoCfg, 128);
+      // 直接上传模式：只消除纯色背景，保留人物形象本身
+      tempOrigPhotos = [fr.result];
+      tempPhotoCfg = null;
+      tempPhotoBase64 = removeBackground(img, 256);
       const cv = document.getElementById('qCanvas'), ctx = cv.getContext('2d');
       ctx.clearRect(0, 0, 64, 64);
       const im = new Image();
@@ -2263,7 +2403,7 @@ function processMusic(input) {
   };
   fr.readAsDataURL(f);
 }
-function saveCustomChar() {
+async function saveCustomChar() {
   if (!tempPhotoBase64) { toast('请先选择照片', 'warn'); return; }
   const name = document.getElementById('charName').value.trim() || '我的角色';
   const isZ = currentBoxType.indexOf('zombie') >= 0;
@@ -2276,19 +2416,26 @@ function saveCustomChar() {
     dmg: isZ ? 0 : (base.dmg || 25), atk: isZ ? 0 : Number(document.getElementById('charSpeed').value),
     speed: isZ ? (Number(document.getElementById('charSpeed').value) || .35) : .32,
     base64: tempPhotoBase64, cfg: tempPhotoCfg, color: '#8bc34a',
-    desc: '由同学上传形象，提取主色后套用内置卡通画风生成（与原有角色同一画风）；结合' + (isZ ? '僵尸' : '植物') + '特点；' + (shared ? '需老师审核后全班可用' : '仅限本机')
+    orig_photos: tempOrigPhotos.slice(), gen_mode: genMode, created_at: new Date().toISOString(),
+    desc: (genMode === 'blend' ? '由同学上传的多张素材照融合生成' : '由同学上传照片并自动消除背景生成') + '；结合' + (isZ ? '僵尸' : '植物') + '特点；' + (shared ? '需老师审核后全班可用' : '仅限本机')
   };
   document.getElementById('customModal').classList.remove('active');
   if (shared) {
     if (!sb || !identity) { toast('提交共享角色需要登录与云端', 'warn'); return; }
-    sb.from('shared_chars').insert({
+    const payload = {
       key: def.key, name: def.name, base64: def.base64, char_type: isZ ? 'zombie' : 'plant',
       hp: def.hp, dmg: def.dmg, atk: def.atk, speed: def.speed, descr: def.desc,
-      author_name: identity.realName, author_nickname: identity.nickname, approved: false
-    }).then(({ error }) => {
-      if (error) toast('提交审核失败：' + error.message, 'danger');
-      else toast('已提交老师审核，通过后全班可用');
-    });
+      author_name: identity.realName, author_nickname: identity.nickname, approved: false,
+      orig_photos: tempOrigPhotos.slice(), gen_mode: genMode
+    };
+    let { error } = await sb.from('shared_chars').insert(payload);
+    if (error) {
+      // SQL 未部署新字段时降级为基础字段，保证上传主流程不受影响
+      const base = Object.assign({}, payload); delete base.orig_photos; delete base.gen_mode;
+      ({ error } = await sb.from('shared_chars').insert(base));
+    }
+    if (error) toast('提交审核失败：' + error.message, 'danger');
+    else toast('已提交老师审核，通过后全班可用（原图已上传供老师查看）');
     return; // 共享角色须审核通过后才进入抽卡池
   }
   const k = isZ ? 'pvz_local_zombies' : 'pvz_local_plants';
@@ -2344,22 +2491,23 @@ const CP_SEQ = {
   dance:    ['images/cp_cheer_00.webp', 'images/cp_celebrate_00.webp', 'images/cp_excited_00.webp', 'images/cp_celebrate_00.webp']
 };
 const NW = { W: 116, H: 232, GROUND: 0, GRAVITY: 2200, STAND_WALK: 2, IDLE_MS: 15000, LIFE_MS: 10 * 60 * 1000 };
-let nw = null; // 当前宠物实例（同时只允许一只）
+const NAIWAS = [];  // 所有存活奶娃实例：宠物卡 / 作战卡各自独立、互不顶替、互不干扰
+let NW_SEQ = 0;     // 实例编号，用于区分不同卡召唤的奶娃
 function naiwaSound(kind) {
   try {
     const url = kind === 'cry' ? 'images/naiwa_cry.wav' : 'images/naiwa_laugh.wav';
     const a = new Audio(cpSrc(url)); a.volume = .55; a.play().catch(() => {});
   } catch (e) {}
 }
-function nwSetImg(src) { if (!nw || !nw.img) return; const u = cpSrc(src); if (nw.img.getAttribute('src') !== u) nw.img.setAttribute('src', u); }
-function nwSetFlip(flip) { if (nw && nw.flip !== flip) { nw.flip = flip; nw.el.style.transform = flip ? 'scaleX(-1)' : ''; } }
+function nwSetImg(nw, src) { if (!nw || !nw.img) return; const u = cpSrc(src); if (nw.img.getAttribute('src') !== u) nw.img.setAttribute('src', u); }
+function nwSetFlip(nw, flip) { if (nw && nw.flip !== flip) { nw.flip = flip; nw.el.style.transform = flip ? 'scaleX(-1)' : ''; } }
 // 通用序列帧播放（走主循环 rAF，不额外开定时器）
-function nwPlay(frames, fps, loop, onDone) {
+function nwPlay(nw, frames, fps, loop, onDone) {
   if (!nw) return;
   nw.anim = { frames: frames || [], fps: fps || 8, loop: !!loop, idx: -1, acc: 0, onDone: onDone || null };
-  nwAnimStep(0);
+  nwAnimStep(nw, 0);
 }
-function nwAnimStep(dt) {
+function nwAnimStep(nw, dt) {
   if (!nw || !nw.anim) return;
   const a = nw.anim;
   if (!a.frames.length) return;
@@ -2374,19 +2522,21 @@ function nwAnimStep(dt) {
     }
     changed = true;
   }
-  if (changed || a.idx < 0) { if (a.idx < 0) a.idx = 0; nwSetImg(a.frames[a.idx]); }
+  if (changed || a.idx < 0) { if (a.idx < 0) a.idx = 0; nwSetImg(nw, a.frames[a.idx]); }
 }
-function nwStopAnim() { if (nw) nw.anim = null; }
+function nwStopAnim(nw) { if (nw) nw.anim = null; }
 
 // 召唤：battle=true 为作战卡（碰僵尸致死），否则为陪伴卡（陪伴10分钟）
 function naiwaSpawn(battle) {
-  if (nw) naiwaDestroy();
+  // 每张卡召唤独立奶娃：宠物卡 / 作战卡叠加时互不顶替、互不干扰
   NW.GROUND = Math.max(120, window.innerHeight - NW.H - 8);
-  let el = document.getElementById('naiwaPet');
-  if (!el) { el = document.createElement('div'); el.id = 'naiwaPet'; document.body.appendChild(el); }
-  el.className = ''; el.style.display = ''; el.style.transform = '';
+  const el = document.createElement('div');
+  el.className = 'naiwa-pet';
+  el.style.transform = '';
   el.innerHTML = '<img src="' + cpSrc(NAIWA_IMG.idle[0]) + '" alt="奶娃" onerror="this.onerror=null;this.outerHTML=String.fromCharCode(128056)">';
-  nw = {
+  document.body.appendChild(el);
+  const nw = {
+    uid: ++NW_SEQ,
     el, img: el.querySelector('img'), battle: !!battle,
     x: window.innerWidth * .5, y: NW.GROUND, vx: 0, vy: 0,
     mode: 'idle',                 // idle | walk | drag | fall | throw | edge | sleep | seq | explode | laugh
@@ -2399,12 +2549,13 @@ function naiwaSpawn(battle) {
     seqStage: 0, seqTimer: null,
     sleepT: 0, miniEls: [], raf: 0, lastTs: 0, alive: true
   };
-  bindNaiwaEvents();
+  NAIWAS.push(nw);
+  bindNaiwaEvents(nw);
   naiwaSound('laugh');
-  nwPlay(CP_SEQ.confused, 8, false, () => { if (nw && nw.mode === 'greet') { nw.mode = 'idle'; nwSetImg(NAIWA_IMG.greet); nwPlay(NAIWA_IMG.idle, 1.1, true); } });
+  nwPlay(nw, CP_SEQ.confused, 8, false, () => { if (nw.alive && nw.mode === 'greet') { nw.mode = 'idle'; nwSetImg(nw, NAIWA_IMG.greet); nwPlay(nw, NAIWA_IMG.idle, 1.1, true); } });
   nw.mode = 'greet';
-  nw.lastTs = performance.now(); nw.raf = requestAnimationFrame(naiwaLoop);
-  toast(battle ? '🐸 奶娃作战卡已召唤（v3.3）！它乱逛时碰到的前 3 只僵尸会倒下' : '🐸 奶娃来陪你啦（v3.3），陪伴 10 分钟！');
+  nw.lastTs = performance.now(); nw.raf = requestAnimationFrame(t => naiwaLoop(nw, t));
+  toast(battle ? '🐸 奶娃作战卡已召唤（v3.4）！乱逛时碰到的前 3 只僵尸会倒下' : '🐸 奶娃来陪你啦（v3.4），陪伴 10 分钟！');
   return nw;
 }
 function useNaiwaPet() { naiwaSpawn(false); }
@@ -2413,48 +2564,55 @@ function useNaiwaBattle() {
   if (!state.running) toast('提示：进入游戏关卡后，奶娃就能碰倒僵尸啦', 'warn');
   naiwaSpawn(true);
 }
-function naiwaDestroy() {
-  if (!nw) return;
+function naiwaDestroy(nw) {
+  if (!nw || !nw.alive) return;
   nw.alive = false;
   if (nw.raf) cancelAnimationFrame(nw.raf);
   clearTimeout(nw.seqTimer);
   nw.miniEls.forEach(m => m.el.remove()); nw.miniEls = [];
+  if (nw._hasDocEvents) {
+    document.removeEventListener('mousemove', nw._onMove);
+    document.removeEventListener('mouseup', nw._onUp);
+  }
   try { nw.el.remove(); } catch (e) {}
-  nw = null;
+  const idx = NAIWAS.indexOf(nw); if (idx >= 0) NAIWAS.splice(idx, 1);
 }
 
 /* ---- 交互事件 ---- */
-function bindNaiwaEvents() {
+function bindNaiwaEvents(nw) {
   const el = nw.el;
-  el.addEventListener('mousedown', nwOnDown);
-  document.addEventListener('mousemove', nwOnMove);
-  document.addEventListener('mouseup', nwOnUp);
-  el.addEventListener('click', nwOnClick);
-  el.addEventListener('dblclick', nwOnDblClick);
+  nw._onMove = e => nwOnMove(nw, e);
+  nw._onUp = e => nwOnUp(nw, e);
+  el.addEventListener('mousedown', e => nwOnDown(nw, e));
+  document.addEventListener('mousemove', nw._onMove);
+  document.addEventListener('mouseup', nw._onUp);
+  el.addEventListener('click', e => nwOnClick(nw, e));
+  el.addEventListener('dblclick', e => nwOnDblClick(nw, e));
+  nw._hasDocEvents = true;
 }
-function nwTouch() { if (nw) nw.lastAct = Date.now(); }
-function nwWake() {
+function nwTouch(nw) { if (nw) nw.lastAct = Date.now(); }
+function nwWake(nw) {
   if (!nw || nw.mode !== 'sleep') return;
-  nw.mode = 'idle'; nw.sleepT = 0; nw.frame = 0; nwTouch();
-  nwPlay(NAIWA_IMG.idle, 1.1, true); nwSetImg(NAIWA_IMG.greet);
+  nw.mode = 'idle'; nw.sleepT = 0; nw.frame = 0; nwTouch(nw);
+  nwPlay(nw, NAIWA_IMG.idle, 1.1, true); nwSetImg(nw, NAIWA_IMG.greet);
 }
-function nwOnDown(e) {
+function nwOnDown(nw, e) {
   if (!nw || e.button !== 0) return;
   e.preventDefault(); e.stopPropagation();
-  nwTouch(); nwWake();
+  nwTouch(nw); nwWake(nw);
   if (nw.mode === 'seq' || nw.mode === 'explode') return; // 表演中不拖动
   const r = nw.el.getBoundingClientRect();
   nw.dragging = true; nw.dragOffX = e.clientX - r.left; nw.dragOffY = e.clientY - r.top;
   nw.lastMouseX = e.clientX; nw.lastMouseY = e.clientY; nw.lastDragT = performance.now();
   nw.dragVX = 0; nw.dragVY = 0; nw.vx = 0; nw.vy = 0;
   nw.el.classList.add('dragging');
-  if (!nw.hidden) { nw.mode = 'drag'; nwStopAnim(); nwSetImg(NAIWA_IMG.dizzy); }
+  if (!nw.hidden) { nw.mode = 'drag'; nwStopAnim(nw); nwSetImg(nw, NAIWA_IMG.dizzy); }
 }
-function nwOnMove(e) {
+function nwOnMove(nw, e) {
   if (!nw) return;
   const cx = nw.x + NW.W / 2, cy = nw.y + NW.H / 2;
   nw.hover = Math.abs(e.clientX - cx) < NW.W / 2 + 8 && Math.abs(e.clientY - cy) < NW.H / 2 + 8;
-  if (nw.hover) nwWake();
+  if (nw.hover) nwWake(nw);
   if (!nw.dragging) return;
   const now = performance.now(), dt = Math.max(1, now - nw.lastDragT) / 1000;
   const dx = e.clientX - nw.lastMouseX, dy = e.clientY - nw.lastMouseY;
@@ -2464,88 +2622,88 @@ function nwOnMove(e) {
   nw.x = Math.max(0, Math.min(window.innerWidth - NW.W, e.clientX - nw.dragOffX));
   nw.y = Math.max(0, Math.min(window.innerHeight - NW.H, e.clientY - nw.dragOffY));
   nw.el.classList.remove('nw-tilt', 'nw-belly');
-  if (dy < -6) nwSetImg(NAIWA_IMG.cry);        // 快速上甩：吓哭
-  else if (dx !== 0) nwSetImg(NAIWA_IMG.side); // 侧向拖动：害羞
-  else nwSetImg(NAIWA_IMG.dizzy);
-  nwTouch();
+  if (dy < -6) nwSetImg(nw, NAIWA_IMG.cry);        // 快速上甩：吓哭
+  else if (dx !== 0) nwSetImg(nw, NAIWA_IMG.side); // 侧向拖动：害羞
+  else nwSetImg(nw, NAIWA_IMG.dizzy);
+  nwTouch(nw);
 }
-function nwOnUp(e) {
+function nwOnUp(nw, e) {
   if (!nw || !nw.dragging) return;
-  nw.dragging = false; nw.el.classList.remove('dragging'); nwStopAnim();
+  nw.dragging = false; nw.el.classList.remove('dragging'); nwStopAnim(nw);
   const rightEdge = window.innerWidth - NW.W - 6;
   // 右贴边露头：拖到最右缘松手 → 缩到屏幕外只露头
   if (nw.x >= rightEdge - 6) {
     nw.hidden = true; nw.mode = 'edge'; nw.vx = 0; nw.vy = 0;
-    nwSetImg(NAIWA_IMG.look);
+    nwSetImg(nw, NAIWA_IMG.look);
     nw.el.style.left = (window.innerWidth - 46) + 'px';
     nw.x = window.innerWidth - 46;
-    nwTouch(); return;
+    nwTouch(nw); return;
   }
   // 快速上抛：松手时竖直速度向上够大 → 抛上天再落下
   if (nw.dragVY < -680) {
     nw.mode = 'throw'; nw.vy = nw.dragVY; nw.vx = nw.dragVX * .6;
-    nwSetImg(NAIWA_IMG.cry); naiwaSound('cry');
+    nwSetImg(nw, NAIWA_IMG.cry); naiwaSound('cry');
   } else {
     nw.mode = 'fall'; nw.vy = 0; nw.vx = nw.dragVX * .4;
   }
-  nwTouch();
+  nwTouch(nw);
 }
-function nwOnClick(e) {
+function nwOnClick(nw, e) {
   if (!nw || nw.dragging || nw.hidden) return; // 贴边露头时除拖动外不触发动作
-  nwTouch(); nwWake();
+  nwTouch(nw); nwWake(nw);
   const r = nw.el.getBoundingClientRect();
   const topHalf = (e.clientY - r.top) < r.height * .45;
   // 大笑中：再次单击停止
-  if (nw.mode === 'laugh') { nwStopAnim(); nw.mode = 'idle'; nwPlay(NAIWA_IMG.idle, 1.1, true); return; }
+  if (nw.mode === 'laugh') { nwStopAnim(nw); nw.mode = 'idle'; nwPlay(nw, NAIWA_IMG.idle, 1.1, true); return; }
   // 三阶段表演中：单击推进下一招
-  if (nw.mode === 'seq') { nwSeqAdvance(); return; }
+  if (nw.mode === 'seq') { nwSeqAdvance(nw); return; }
   if (nw.mode === 'explode') return;
   if (topHalf) {
     // 单击头部：晕眩歪脑
-    nw.mode = 'idle'; nwStopAnim(); nwSetImg(NAIWA_IMG.head);
+    nw.mode = 'idle'; nwStopAnim(nw); nwSetImg(nw, NAIWA_IMG.head);
     nw.el.classList.remove('nw-tilt'); void nw.el.offsetWidth; nw.el.classList.add('nw-tilt');
     setTimeout(() => { if (nw) nw.el.classList.remove('nw-tilt'); }, 1000);
   } else {
     // 单击肚子：凹一下再弹起
-    nwStopAnim(); nwSetImg(NAIWA_IMG.idle[0]);
+    nwStopAnim(nw); nwSetImg(nw, NAIWA_IMG.idle[0]);
     nw.el.classList.remove('nw-belly'); void nw.el.offsetWidth; nw.el.classList.add('nw-belly');
     setTimeout(() => { if (nw) nw.el.classList.remove('nw-belly'); }, 1000);
   }
 }
-function nwOnDblClick(e) {
+function nwOnDblClick(nw, e) {
   if (!nw || nw.dragging || nw.hidden) return;
-  nwTouch(); nwWake();
+  nwTouch(nw); nwWake(nw);
   const r = nw.el.getBoundingClientRect();
   const topHalf = (e.clientY - r.top) < r.height * .45;
   if (topHalf) {
     // 双击头部：三阶段表演（蓄力→暴怒→收势→炸开），表演中单击可推进
-    if (nw.mode === 'seq') { nwSeqAdvance(); return; }
-    nw.mode = 'seq'; nw.seqStage = 0; nwSeqShow();
+    if (nw.mode === 'seq') { nwSeqAdvance(nw); return; }
+    nw.mode = 'seq'; nw.seqStage = 0; nwSeqShow(nw);
   } else {
     // 双击肚子：捧腹大笑并播放笑声（再次单击由 nwOnClick 停止）
     if (nw.mode === 'laugh') return;
-    nw.mode = 'laugh'; nwPlay(NAIWA_IMG.belly, 3.2, true); naiwaSound('laugh');
+    nw.mode = 'laugh'; nwPlay(nw, NAIWA_IMG.belly, 3.2, true); naiwaSound('laugh');
   }
 }
-function nwSeqShow() {
+function nwSeqShow(nw) {
   if (!nw) return;
-  nwSetFlip(false);
-  if (nw.seqStage === 0) nwPlay(CP_SEQ.angryIn, 12, false, () => { if (nw && nw.mode === 'seq' && nw.seqStage === 0) nwSeqAdvance(); });
-  else if (nw.seqStage === 1) { nwPlay(CP_SEQ.angry, 16, false, () => { if (nw && nw.mode === 'seq' && nw.seqStage === 1) nwSeqAdvance(); }); naiwaSound('cry'); }
-  else if (nw.seqStage === 2) nwPlay(CP_SEQ.angryOut, 18, false, () => {
-    if (nw && nw.mode === 'seq') { clearTimeout(nw.seqTimer); nw.seqTimer = setTimeout(() => { if (nw) nwExplode(); }, 700); }
+  nwSetFlip(nw, false);
+  if (nw.seqStage === 0) nwPlay(nw, CP_SEQ.angryIn, 12, false, () => { if (nw && nw.mode === 'seq' && nw.seqStage === 0) nwSeqAdvance(nw); });
+  else if (nw.seqStage === 1) { nwPlay(nw, CP_SEQ.angry, 16, false, () => { if (nw && nw.mode === 'seq' && nw.seqStage === 1) nwSeqAdvance(nw); }); naiwaSound('cry'); }
+  else if (nw.seqStage === 2) nwPlay(nw, CP_SEQ.angryOut, 18, false, () => {
+    if (nw && nw.mode === 'seq') { clearTimeout(nw.seqTimer); nw.seqTimer = setTimeout(() => { if (nw) nwExplode(nw); }, 700); }
   });
 }
-function nwSeqAdvance() {
+function nwSeqAdvance(nw) {
   if (!nw || nw.mode !== 'seq') return;
   nw.seqStage++;
-  if (nw.seqStage <= 2) { nwSeqShow(); return; }
+  if (nw.seqStage <= 2) { nwSeqShow(nw); return; }
   clearTimeout(nw.seqTimer);
-  nw.seqTimer = setTimeout(() => { if (nw) nwExplode(); }, 500);
+  nw.seqTimer = setTimeout(() => { if (nw) nwExplode(nw); }, 500);
 }
-function nwExplode() {
+function nwExplode(nw) {
   if (!nw) return;
-  nw.mode = 'explode'; nwStopAnim();
+  nw.mode = 'explode'; nwStopAnim(nw);
   naiwaSound('cry');
   nw.el.style.display = 'none';
   for (let i = 0; i < 6; i++) {
@@ -2564,21 +2722,21 @@ function nwExplode() {
     nw.miniEls.forEach(m => m.el.remove()); nw.miniEls = [];
     if (nw && nw.alive) {
       nw.el.style.display = ''; nw.mode = 'idle'; nw.seqStage = 0; nw.frame = 0;
-      nwSetFlip(false);
+      nwSetFlip(nw, false);
       nw.x = Math.max(0, Math.min(window.innerWidth - NW.W, window.innerWidth / 2 - NW.W / 2));
-      nw.y = NW.GROUND; nwTouch(); nwPlay(NAIWA_IMG.idle, 1.1, true);
+      nw.y = NW.GROUND; nwTouch(nw); nwPlay(nw, NAIWA_IMG.idle, 1.1, true);
     }
   }, 4200);
 }
 
 /* ---- 主循环：物理 / 走路 / 睡觉 / 朝向 / 作战碰僵尸 ---- */
-function nwRect() {
+function nwRect(nw) {
   if (!nw) return null;
   return { l: nw.x + 20, r: nw.x + NW.W - 20, t: nw.y + 26, b: nw.y + NW.H - 8 };
 }
-function nwNearestZombie() {
+function nwNearestZombie(nw) {
   if (!lawn || !state.zombies.length) return null;
-  const pr = nwRect(); if (!pr) return null;
+  const pr = nwRect(nw); if (!pr) return null;
   const px = (pr.l + pr.r) / 2, py = (pr.t + pr.b) / 2;
   let best = null, bd = Infinity;
   for (const z of state.zombies) {
@@ -2591,29 +2749,29 @@ function nwNearestZombie() {
   }
   return best;
 }
-function naiwaLoop(ts) {
+function naiwaLoop(nw, ts) {
   if (!nw || !nw.alive) return;
   const dt = Math.min(.04, (ts - nw.lastTs) / 1000 || 0); nw.lastTs = ts;
   nw.tick++;
   const now = Date.now();
 
   // 寿命到期自动消失
-  if (now > nw.expireAt) { naiwaSound('cry'); toast('奶娃陪伴结束，自动消失啦'); naiwaDestroy(); return; }
+  if (now > nw.expireAt) { naiwaSound('cry'); toast('奶娃陪伴结束，自动消失啦'); naiwaDestroy(nw); return; }
 
   // 右贴边露头：缩到屏幕外只露头，除拖动外不触发任何动作
   if (nw.hidden) {
     nw.el.style.left = (window.innerWidth - 46) + 'px';
     nw.el.style.top = (window.innerHeight - NW.H - 8) + 'px';
-    nw.raf = requestAnimationFrame(naiwaLoop); return;
+    nw.raf = requestAnimationFrame(t => naiwaLoop(nw, t)); return;
   }
   // 序列帧播放推进（待机呼吸/大笑/三阶段/入睡）
-  if (nw.anim) nwAnimStep(dt);
+  if (nw.anim) nwAnimStep(nw, dt);
   const frozen = nw.dragging || nw.mode === 'seq' || nw.mode === 'explode' || nw.mode === 'laugh' || nw.mode === 'sleep' || nw.mode === 'greet';
 
   if (!frozen) {
     // 作战卡：朝最近僵尸游走，竖直方向靠近僵尸所在行
     if (nw.battle && state.running && state.zombies && state.zombies.length) {
-      const target = nwNearestZombie();
+      const target = nwNearestZombie(nw);
       if (target) {
         if (nw.mode === 'idle' || nw.mode === 'walk') {
           const cx = nw.x + NW.W / 2;
@@ -2634,7 +2792,7 @@ function naiwaLoop(ts) {
         if (nw.vy > 260) { nw.vy = -nw.vy * .3; naiwaSound('cry'); }
         else { nw.vy = 0; nw.mode = 'walk'; nw.standWalk = NW.STAND_WALK; }
       }
-      nwSetImg(NAIWA_IMG.cry); nw.el.classList.add('nw-walking');
+      nwSetImg(nw, NAIWA_IMG.cry); nw.el.classList.add('nw-walking');
     }
     // 走路：碰边缘自动转向；鼠标悬停则停下
     else if (nw.mode === 'walk') {
@@ -2644,19 +2802,19 @@ function naiwaLoop(ts) {
         nw.x += nw.dir * 78 * dt;
         if (nw.x <= 0) { nw.x = 0; nw.dir = 1; }
         if (nw.x >= window.innerWidth - NW.W) { nw.x = window.innerWidth - NW.W; nw.dir = -1; }
-        nwSetImg(NAIWA_IMG.walk);
+        nwSetImg(nw, NAIWA_IMG.walk);
         if (!nw.battle) {
           nw.standWalk -= dt;
-          if (nw.standWalk <= 0) { nw.mode = 'idle'; nw.el.classList.remove('nw-walking'); nwPlay(NAIWA_IMG.idle, 1.1, true); }
+          if (nw.standWalk <= 0) { nw.mode = 'idle'; nw.el.classList.remove('nw-walking'); nwPlay(nw, NAIWA_IMG.idle, 1.1, true); }
         }
-        nwTouch();
+        nwTouch(nw);
       }
     }
     // 待机：朝向跟随鼠标（水平翻转）+ 呼吸动画
     else if (nw.mode === 'idle') {
       nw.el.classList.remove('nw-walking');
-      if (window.__nwMouseX != null) nwSetFlip(window.__nwMouseX < nw.x + NW.W / 2 - 12);
-      if (!nw.anim) nwPlay(NAIWA_IMG.idle, 1.1, true);
+      if (window.__nwMouseX != null) nwSetFlip(nw, window.__nwMouseX < nw.x + NW.W / 2 - 12);
+      if (!nw.anim) nwPlay(nw, NAIWA_IMG.idle, 1.1, true);
     }
   }
 
@@ -2664,7 +2822,7 @@ function naiwaLoop(ts) {
   if (nw.battle && state.running && state.zombies && state.zombies.length && !nw.hidden) {
     nw.huntCd -= dt;
     if (nw.huntCd <= 0) {
-      const pr = nwRect();
+      const pr = nwRect(nw);
       const hit = state.zombies.find(z => {
         if (!z.el || !z.el.isConnected || z.hp <= 0) return false;
         const zr = z.el.getBoundingClientRect();
@@ -2678,15 +2836,15 @@ function naiwaLoop(ts) {
         try { particle(hit.x, hit.row * 20 + 10, '#ffd54f'); } catch (e) {}
         naiwaSound('cry'); nw.killsLeft--; nw.huntCd = .45;
         toast('🐸 奶娃碰倒一只僵尸！还剩 ' + nw.killsLeft + ' 只');
-        if (nw.killsLeft <= 0) { toast('🐸 奶娃碰倒 3 只僵尸，完成使命消失啦'); naiwaSound('laugh'); naiwaDestroy(); return; }
+        if (nw.killsLeft <= 0) { toast('🐸 奶娃碰倒 3 只僵尸，完成使命消失啦'); naiwaSound('laugh'); naiwaDestroy(nw); return; }
       }
     }
   }
 
   // 久置入睡：疲惫动画(sad)后定格闭眼，鼠标靠近由 nwOnMove 唤醒
   if ((nw.mode === 'idle' || nw.mode === 'greet') && now - nw.lastAct > NW.IDLE_MS && !nw.dragging) {
-    nw.mode = 'sleep'; nw.sleepT = 0; nwStopAnim(); nwSetFlip(false);
-    nwPlay(CP_SEQ.sad, 6, false, () => { if (nw && nw.mode === 'sleep') nwSetImg(NAIWA_IMG.sleep); });
+    nw.mode = 'sleep'; nw.sleepT = 0; nwStopAnim(nw); nwSetFlip(nw, false);
+    nwPlay(nw, CP_SEQ.sad, 6, false, () => { if (nw && nw.mode === 'sleep') nwSetImg(nw, NAIWA_IMG.sleep); });
   }
   if (nw.mode === 'sleep') nw.sleepT += dt;
 
@@ -2706,21 +2864,21 @@ function naiwaLoop(ts) {
       m.el.style.left = m.x + 'px'; m.el.style.top = m.y + 'px';
     }
   }
-  nw.raf = requestAnimationFrame(naiwaLoop);
+  nw.raf = requestAnimationFrame(t => naiwaLoop(nw, t));
 }
 // 记录全局鼠标位置，供朝向跟随使用（即使鼠标不在奶娃身上）
 document.addEventListener('mousemove', function (e) { window.__nwMouseX = e.clientX; window.__nwMouseY = e.clientY; });
 /* ================= 图鉴 ================= */
 // 道具图鉴数据：图标 + 名称 + 介绍（点击道具卡片显示详情）
 const ITEM_DEFS = [
-  { key: 'music', icon: '🎵', name: '音乐宝箱', desc: '开启后可上传一首自己喜欢的音乐，作为游戏背景音乐，随时切换原声与自定义音乐。' },
-  { key: 'local_plant', icon: '🌱', name: '本地植物宝箱', desc: '上传照片生成一张专属植物卡牌，只在本机保存和使用，不影响其他同学。' },
-  { key: 'local_zombie', icon: '🧟', name: '本地僵尸宝箱', desc: '上传照片生成一张专属僵尸卡牌，只在本机保存和使用，不影响其他同学。' },
-  { key: 'shared_plant', icon: '💎', name: '共享植物宝箱', desc: '上传照片生成一张植物卡牌，提交老师审核通过后，会下发给全班同学的图鉴与卡池。' },
-  { key: 'shared_zombie', icon: '👻', name: '共享僵尸宝箱', desc: '上传照片生成一张僵尸卡牌，提交老师审核通过后，会下发给全班同学的图鉴与卡池。' },
-  { key: 'rename', icon: '🏷️', name: '改名卡', desc: '获得之后可以修改自己的昵称。' },
-  { key: 'naiwa_pet', icon: '🐸', name: '奶娃宠物卡', desc: '使用此卡后将召唤奶娃在屏幕旁陪伴你10分钟，十分钟过后奶娃将消失。' },
-  { key: 'naiwa_battle', icon: '🐸', name: '奶娃作战卡', desc: '使用此卡后将召唤奶娃上场随机攻击三个僵尸，僵尸打死后奶娃消失。' }
+  { key: 'music', icon: '🎵', name: '音乐宝箱', price: 10, desc: '开启后可上传一首自己喜欢的音乐，作为游戏背景音乐，随时切换原声与自定义音乐。' },
+  { key: 'local_plant', icon: '🌱', name: '本地植物宝箱', price: 20, desc: '上传照片生成一张专属植物卡牌，只在本机保存和使用，不影响其他同学。' },
+  { key: 'local_zombie', icon: '🧟', name: '本地僵尸宝箱', price: 20, desc: '上传照片生成一张专属僵尸卡牌，只在本机保存和使用，不影响其他同学。' },
+  { key: 'shared_plant', icon: '💎', name: '共享植物宝箱', price: 0, desc: '上传照片生成一张植物卡牌，提交老师审核通过后，会下发给全班同学的图鉴与卡池。' },
+  { key: 'shared_zombie', icon: '👻', name: '共享僵尸宝箱', price: 0, desc: '上传照片生成一张僵尸卡牌，提交老师审核通过后，会下发给全班同学的图鉴与卡池。' },
+  { key: 'rename', icon: '🏷️', name: '改名卡', price: 10, desc: '获得之后可以修改自己的昵称。' },
+  { key: 'naiwa_pet', icon: '🐸', name: '奶娃宠物卡', price: 50, desc: '使用此卡后将召唤奶娃在屏幕旁陪伴你10分钟，十分钟过后奶娃将消失。' },
+  { key: 'naiwa_battle', icon: '🐸', name: '奶娃作战卡', price: 50, desc: '使用此卡后将召唤奶娃上场随机攻击三个僵尸，僵尸打死后奶娃消失。' }
 ];
 function openDex(kind) {
   showScreen('game');
@@ -2732,8 +2890,8 @@ function openDex(kind) {
   document.getElementById('dexDetail').classList.add('hide');
   if (kind === 'item') {
     document.getElementById('dexGrid').innerHTML = ITEM_DEFS.map((d, i) =>
-      `<div class="dex-item" onclick="itemDetail(${i})"><div style="height:72px;display:flex;align-items:center;justify-content:center;font-size:52px;line-height:1">${d.icon}</div>
-      <div class="nm">${escapeHTML(d.name)}</div><div class="tp">道具</div></div>`).join('');
+      `<div class="dex-item" onclick="itemDetail(${i})" style="position:relative"><div style="height:72px;display:flex;align-items:center;justify-content:center;font-size:52px;line-height:1">${d.icon}</div>
+      <div class="nm">${escapeHTML(d.name)}</div><div class="tp">${d.price > 0 ? '🎁 ' + d.price + ' 积分兑换' : '道具 · 老师发放'}</div></div>`).join('');
     return;
   }
   const locals = LS.get(kind === 'plant' ? 'pvz_local_plants' : 'pvz_local_zombies', []);
@@ -2748,11 +2906,40 @@ function openDex(kind) {
 function itemDetail(i) {
   const d = ITEM_DEFS[i]; if (!d) return;
   const box = document.getElementById('dexDetail');
+  const canBuy = (d.price || 0) > 0;
   box.innerHTML = `<div style="width:110px;height:110px;display:flex;align-items:center;justify-content:center;font-size:72px;line-height:1;flex-shrink:0">${d.icon}</div><div>
     <div class="nm">${escapeHTML(d.name)}</div>
     <div class="ds">${escapeHTML(d.desc)}</div>
+    <div class="ds">当前积分：<b style="color:#e65100">${myPoints}</b></div>
+    ${canBuy ? `<div class="ds" style="margin-top:8px"><button class="btn orange small" onclick="redeemItem(${i})">🎁 用 ${d.price} 积分兑换</button></div>`
+             : `<div class="ds" style="margin-top:8px;color:#888">此宝箱由老师发放，暂不支持积分兑换</div>`}
   </div>`;
   box.classList.remove('hide');
+}
+// 学生自助兑换：服务端按道具固定价格原子扣分 + 写兑换记录，成功后道具入背包
+async function redeemItem(i) {
+  const d = ITEM_DEFS[i];
+  if (!d || !(d.price > 0)) return;
+  if (!sb || !identity) { toast('兑换需要先登录并连接云端', 'warn'); return; }
+  try {
+    const { data, error } = await sb.rpc('redeem_item', {
+      p_device: getDeviceKey(), p_item: d.key,
+      p_nick: identity.nickname, p_real: identity.realName
+    });
+    const res = (data && typeof data === 'object') ? data : null;
+    if (error || !res) throw new Error((error && error.message) || '兑换失败');
+    if (!res.ok) { toast(res.msg || '你的积分不够了，快去努力赚取积分吧', 'warn'); return; }
+    // 服务端扣分成功：本机积分以云端为准（避免补登抹掉扣分），道具入背包
+    myPoints = Number(res.points); LS.set('pvz_points', myPoints); updatePointsUI();
+    addChest(d.key, true);
+    toast('🎉 兑换成功！获得 ' + d.name + '，扣除 ' + d.price + ' 积分（剩余 ' + myPoints + '）');
+    itemDetail(i); // 刷新详情里的当前积分
+  } catch (e) {
+    console.warn('兑换失败', e);
+    const msg = String(e && e.message || e || '');
+    if (/不够|不足|积分/.test(msg)) toast('你的积分不够了，快去努力赚取积分吧', 'warn');
+    else toast('兑换失败：' + msg, 'danger');
+  }
 }
 function dexDetail(kind, i) {
   const d = window.__dexDefs[i]; if (!d) return;
@@ -2763,8 +2950,19 @@ function dexDetail(kind, i) {
     <div class="ds"><b>${kind === 'plant' ? '生命 ' + d.hp + ' · 攻击 ' + (d.dmg || 0) + ' · 攻速 ' + (d.atk || '-') + 's' : '生命 ' + d.hp + ' · 速度 ' + (d.speed || .32)}</b></div>
     ${kind === 'plant' ? `<div class="ds">${isMine(d) ? '💣 土豆地雷 · 碰到僵尸即爆炸，前方一格内每只僵尸 -100 血' : isStunShroom(d) ? '🍄 眩晕蘑菇 · 被首只僵尸吃掉，僵尸变紫停留 10 秒' : isDefensive(d) ? '🛡️ 防御型植物（名字含「坚果」）· 显示血量，抵挡 10 次攻击后碎裂' : '⚔️ 攻击型植物 · 受到僵尸 2 次攻击后消失'}</div>` : ''}
     ${kind === 'zombie' ? '<div class="ds">🟤 灰绿皮肤 + 暗眼窝 + 破损衣物 = 僵尸阵营，与植物卡牌明显区分</div>' : ''}
+    ${isNewChar(d) ? `<div class="ds" style="margin-top:8px"><button class="btn orange small" onclick="openCharFeedback('${escapeHTML(String(d.key || d.id || ''))}')">💬 反馈这个新角色（通过审核后 2 天内可提交）</button></div>` : ''}
   </div>`;
   box.classList.remove('hide');
+}
+// 两天反馈期：以审核通过时间(approved_at)或创建时间(created_at)为起点，48 小时内
+const FEEDBACK_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
+function isNewChar(d) {
+  if (!d) return false;
+  const t = d.approved_at || d.created_at;
+  if (!t) return false;
+  const ts = Date.parse(t);
+  if (isNaN(ts)) return false;
+  return (Date.now() - ts) < FEEDBACK_WINDOW_MS;
 }
 
 /* ================= 双人 PK ================= */
@@ -3318,7 +3516,7 @@ function pkExit() {
 /* ================= 教师端 ================= */
 let ALL_WRONG = [], ALL_FEEDBACK = [], ALL_SHARED = [], ALL_STUDENTS = [], ALL_CHESTS = [], ALL_ATTEMPTS = [], ALL_CONSENTS = [], FILTERED_WRONG = [];
 let ALL_POINTS = [], ALL_GRANTS = [], ALL_NOTICES = [];
-let ALL_LEDGER = [], ALL_DETECTIVE_CLEARS = [], ALL_PK = [];
+let ALL_LEDGER = [], ALL_DETECTIVE_CLEARS = [], ALL_PK = [], ALL_CHAR_FB = [], ALL_REDEEMS = [];
 
 /* ---------- 教师端：向指定学生发放积分 ---------- */
 function grantStudentOptions() {
@@ -3519,7 +3717,7 @@ async function loadTeacherData() {
   if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = '加载中…'; }
   try {
     // 降低 quiz_attempts 上限：1000 行就有 300KB+，20000 行在网络差时必超时
-    const [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk] = await Promise.all([
+    const [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd] = await Promise.all([
       _safeQuery(sb.from('wrong_questions').select('*').order('id', { ascending: false }).limit(3000), '错题'),
       _safeQuery(sb.from('feedbacks').select('*').order('id', { ascending: false }).limit(500), '意见箱'),
       _safeQuery(sb.from('shared_chars').select('*').order('id', { ascending: false }).limit(200), '共享角色'),
@@ -3532,13 +3730,15 @@ async function loadTeacherData() {
       _safeQuery(sb.from('announcements').select('*').order('id', { ascending: false }).limit(100), '公告'),
       _safeQuery(sb.from('point_ledger').select('*').order('id', { ascending: false }).limit(20000), '积分流水'),
       _safeQuery(sb.from('detective_clears').select('*').limit(5000), '探案通关'),
-      _safeQuery(sb.from('pk_rooms').select('*').limit(5000), 'PK记录')
+      _safeQuery(sb.from('pk_rooms').select('*').limit(5000), 'PK记录'),
+      _safeQuery(sb.from('char_feedback').select('*').order('id', { ascending: false }).limit(5000), '角色反馈'),
+      _safeQuery(sb.from('item_redemptions').select('*').order('id', { ascending: false }).limit(5000), '兑换记录')
     ]);
     ALL_WRONG = w.data || []; ALL_FEEDBACK = f.data || []; ALL_SHARED = s.data || [];
     ALL_STUDENTS = st.data || []; ALL_CHESTS = ch.data || []; ALL_ATTEMPTS = att.data || []; ALL_CONSENTS = cs.data || [];
     ALL_POINTS = pt.data || []; ALL_GRANTS = gr.data || []; ALL_NOTICES = nt.data || [];
-    ALL_LEDGER = lg.data || []; ALL_DETECTIVE_CLEARS = dc.data || []; ALL_PK = pk.data || [];
-    const failed = [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk].filter(x => x.__failed);
+    ALL_LEDGER = lg.data || []; ALL_DETECTIVE_CLEARS = dc.data || []; ALL_PK = pk.data || []; ALL_CHAR_FB = cfb.data || []; ALL_REDEEMS = rd.data || [];
+    const failed = [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd].filter(x => x.__failed);
     if (s.error && !s.__failed) { ALL_SHARED = []; toast('共享角色表字段未完成初始化，请执行 supabase_setup.sql', 'warn'); }
     if (gr.error && !gr.__failed || nt.error && !nt.__failed) toast('发积分/公告表未初始化，请执行 教师积分与公告.sql', 'warn');
     if (w.error && !w.__failed) toast('错题表字段异常，请执行 supabase_setup.sql', 'warn');
@@ -3546,8 +3746,8 @@ async function loadTeacherData() {
     document.getElementById('filterTag').innerHTML = '<option value="all">全部</option>' + tags.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     renderWrongTable(); renderRateTable(); renderStudentList(); renderFeedback(); renderAudit(); renderChestPanel(); renderConsentTable();
     renderGrantSelect(); renderGrantTable(); renderNoticeList();
-    renderLedgerSelect(); renderDetectiveManage();
-    if (failed.length) toast('教师端已加载（' + (13 - failed.length) + '/13 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
+    renderLedgerSelect(); renderDetectiveManage(); renderCharFeedback(); renderRedemptions();
+    if (failed.length) toast('教师端已加载（' + (15 - failed.length) + '/15 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
     else toast('教师端数据已加载');
   } catch (e) { console.warn(e); toast('数据加载失败：' + e.message, 'danger'); }
   finally {
@@ -3704,10 +3904,54 @@ function exportConsentCSV() {
   saveBlob(blob, '隐私声明签署名单_' + new Date().toISOString().slice(0, 10) + '.csv');
   toast('签署名单已导出（' + consentRows().length + ' 条）');
 }
+function renderCharFeedback() {
+  const rows = ALL_CHAR_FB || [];
+  // 按角色分组汇总
+  const groups = {};
+  rows.forEach(x => {
+    const k = x.char_name || x.char_key || '未命名';
+    if (!groups[k]) groups[k] = { name: k, type: x.char_type || '', count: 0 };
+    groups[k].count++;
+  });
+  const summary = document.getElementById('charFbSummary');
+  if (summary) summary.innerHTML = Object.keys(groups).length
+    ? Object.values(groups).map(g => `<div class="stat-box" style="min-width:150px"><div class="n">${g.count}</div><div class="l">${escapeHTML(g.name)}${g.type === 'zombie' ? ' 🧟' : ' 🌿'}</div></div>`).join('')
+    : '<div style="color:#999">暂无角色反馈</div>';
+  const body = document.getElementById('charFbBody');
+  if (body) body.innerHTML = rows.length
+    ? rows.map(x => `<tr><td>${escapeHTML((x.created_at || '').slice(0, 16).replace('T', ' '))}</td>
+        <td><b>${escapeHTML(x.char_name || x.char_key || '')}</b></td>
+        <td>${x.char_type === 'zombie' ? '🧟 僵尸' : '🌿 植物'}</td>
+        <td>${escapeHTML(x.student_name || '')}</td><td>${escapeHTML(x.student_nickname || '')}</td>
+        <td>${escapeHTML(x.content || '')}</td></tr>`).join('')
+    : '<tr><td colspan="6" style="text-align:center;color:#999">暂无角色反馈</td></tr>';
+}
+function renderRedemptions() {
+  const rows = ALL_REDEEMS || [];
+  // 按道具汇总
+  const groups = {};
+  rows.forEach(x => {
+    const k = x.item_name || x.item_key || '未命名';
+    if (!groups[k]) groups[k] = { name: k, count: 0, cost: 0 };
+    groups[k].count++; groups[k].cost += (Number(x.cost) || 0);
+  });
+  const summary = document.getElementById('redeemSummary');
+  if (summary) summary.innerHTML = Object.keys(groups).length
+    ? Object.values(groups).map(g => `<div class="stat-box" style="min-width:150px"><div class="n">${g.count}</div><div class="l">${escapeHTML(g.name)} · 共${g.cost}分</div></div>`).join('')
+    : '<div style="color:#999">暂无兑换记录</div>';
+  const body = document.getElementById('redeemBody');
+  if (body) body.innerHTML = rows.length
+    ? rows.map(x => `<tr><td>${escapeHTML((x.created_at || '').slice(0, 16).replace('T', ' '))}</td>
+        <td><b>${escapeHTML(x.real_name || '')}</b></td><td>${escapeHTML(x.nickname || '')}</td>
+        <td>${escapeHTML(x.class_name || '')}</td><td>${escapeHTML(x.item_name || x.item_key || '')}</td>
+        <td>${escapeHTML(String(x.cost || 0))} 分</td></tr>`).join('')
+    : '<tr><td colspan="6" style="text-align:center;color:#999">暂无兑换记录</td></tr>';
+}
 function renderAudit() {
   document.getElementById('auditList').innerHTML = ALL_SHARED.map(s =>
     `<div class="stu-card" style="width:300px"><div>${s.base64 ? '<img src="' + s.base64 + '" style="width:64px;height:64px;border-radius:8px;vertical-align:middle;margin-right:8px">' : '<span style="font-size:32px">🖼️</span>'}
-    <b>${escapeHTML(s.name || '未命名')}</b></div><div class="stu-sub">${s.approved ? '✅ 已通过' : '⏳ 待审核'}</div>
+    <b>${escapeHTML(s.name || '未命名')}</b></div><div class="stu-sub">${s.approved ? '✅ 已通过' : '⏳ 待审核'}${s.gen_mode ? ' · ' + (s.gen_mode === 'blend' ? '素材融合' : '去背景') : ''}</div>
+    ${s.orig_photos && s.orig_photos.length ? `<div style="margin:6px 0;display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span style="font-size:11px;color:#888">原图:</span>${(Array.isArray(s.orig_photos) ? s.orig_photos : []).map(p => '<img src="' + escapeHTML(String(p)) + '" style="width:34px;height:34px;object-fit:cover;border-radius:5px;border:1px solid #ddd" title="学生上传原图">').join('')}</div>` : ''}
     ${s.approved ? '' : `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
       <button class="btn blue small" onclick="openAuditEdit(${ALL_SHARED.indexOf(s)})">✏️ 修改形象</button>
       <button class="btn small" onclick="approveShared('${escapeHTML(s.key || s.id)}')">✅ 审核同意并下发</button></div>`}</div>`).join('')
@@ -3869,6 +4113,37 @@ async function syncChestsFromCloud() {
     toast('🎁 收到老师赠送的 ' + total + ' 个道具！去背包查看');
   } catch (e) { console.warn('领取宝箱失败', e); }
 }
+let charFbCurrent = null;
+function openCharFeedback(key) {
+  const d = (window.__dexDefs || []).find(x => String(x.key || x.id) === String(key));
+  if (!d) { toast('角色信息已失效', 'warn'); return; }
+  charFbCurrent = d;
+  document.getElementById('charFbName').textContent = '角色：' + (d.name || '新角色');
+  document.getElementById('charFbContent').value = '';
+  document.getElementById('charFbModal').classList.add('active');
+}
+async function submitCharFeedback() {
+  const content = document.getElementById('charFbContent').value.trim();
+  if (!content) { toast('请先写点内容', 'warn'); return; }
+  if (!sb) { toast('云端未连接', 'warn'); return; }
+  if (!charFbCurrent) { toast('角色信息已失效', 'warn'); return; }
+  try {
+    await sb.from('char_feedback').insert({
+      char_key: String(charFbCurrent.key || charFbCurrent.id || ''),
+      char_name: charFbCurrent.name || '',
+      char_type: charFbCurrent.char_type || ((String(charFbCurrent.key || '').indexOf('zombie') >= 0) ? 'zombie' : 'plant'),
+      student_device: getDeviceKey(),
+      student_name: (identity && identity.realName) || '',
+      student_nickname: (identity && identity.nickname) || '',
+      student_class: (identity && identity.className) || '',
+      content
+    });
+    document.getElementById('charFbContent').value = '';
+    document.getElementById('charFbModal').classList.remove('active');
+    toast('反馈已发送给老师！');
+  } catch (e) { toast('发送失败：' + e.message, 'danger'); }
+}
+
 async function submitFeedback() {
   const content = document.getElementById('feedbackContent').value.trim();
   if (!content) { toast('请先写点内容', 'warn'); return; }
