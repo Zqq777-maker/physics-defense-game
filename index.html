@@ -434,7 +434,7 @@ body.detective-fs .detective-fs-bar{display:block}
     <div class="field"><label>昵称（排行榜显示）</label><input id="inNickname" placeholder="给自己起个酷炫昵称" maxlength="12"></div>
     <div class="field"><label>班级</label><input id="inClass" placeholder="例如：八年级3班" maxlength="20"></div>
     <button class="btn" onclick="login()">进入草坪</button>
-    <div class="tip">同一设备只需填写一次，之后会自动记住。排行榜只显示昵称，老师端可查看真实姓名。</div>
+    <div class="tip">同一设备只需填写一次，之后自动免登录直接进入。昵称与真实姓名不能与其他同学重复。排行榜只显示昵称。</div>
   </div>
 </div>
 
@@ -764,6 +764,7 @@ body.detective-fs .detective-fs-bar{display:block}
     <button class="tab-btn" data-tab="ledger" onclick="teacherTab('ledger')">📒 积分管理</button>
     <button class="tab-btn" data-tab="detective" onclick="teacherTab('detective')">🕵️ 探案管理</button>
     <button class="tab-btn" data-tab="levelprog" onclick="teacherTab('levelprog')">🏁 通关进度</button>
+    <button class="tab-btn" data-tab="accounts" onclick="teacherTab('accounts')">👤 账号管理</button>
     <button class="tab-btn" data-tab="notice" onclick="teacherTab('notice')">📢 公告</button>
   </div>
 
@@ -916,7 +917,7 @@ body.detective-fs .detective-fs-bar{display:block}
   </div>
 
   <div class="panel" id="panel-ledger">
-    <div class="tip" style="color:#546e7a;margin-bottom:12px">查看每个学生全部积分来源明细：通关、答对题目、探案通关、PK 胜负、教师发放、改名同步等，逐条可查。选择学生后显示其积分流水与当前总分。</div>
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">记录每个学生全部积分变动：🌱闯关通关、✏️答对题目、🕵️探案通关、🏆PK获胜、🎲PK押注扣除、↩️PK退款、💰教师发放/扣除、🛒道具兑换、🏷️改名同步，逐条可查。选择学生后显示其积分流水与当前总分。</div>
     <div class="stu-card" style="max-width:760px">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%">
         <label style="font-weight:700;font-size:13px">搜索学生（昵称/姓名/班级）
@@ -944,6 +945,17 @@ body.detective-fs .detective-fs-bar{display:block}
     <div class="stat-row" id="levelProgStats"></div>
     <div class="scroll-x"><table class="data-table"><thead><tr><th>姓名</th><th>昵称</th><th>班级</th><th>最高通关</th><th>逐关明细</th><th>当前积分</th></tr></thead><tbody id="levelProgBody"></tbody></table></div>
   </div>
+
+  <div class="panel" id="panel-accounts">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">查看全部已注册账号并可注销。注销会彻底清除该设备的身份、积分、隐私签署、答题/通关记录等全部数据，且不可恢复——请务必先核对清楚再操作。</div>
+    <div class="stu-card" style="max-width:520px;margin-bottom:14px">
+      <label style="font-weight:700;font-size:13px">搜索账号（姓名/昵称/班级）
+        <input id="accountSearch" placeholder="输入关键字筛选" style="width:100%;margin-top:6px" oninput="renderAccounts()">
+      </label>
+    </div>
+    <div id="accountStats" style="margin-bottom:12px;color:#546e7a;font-size:13px"></div>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>真实姓名</th><th>昵称</th><th>班级</th><th>设备尾号</th><th>当前积分</th><th>操作</th></tr></thead><tbody id="accountBody"></tbody></table></div>
+  </div>
 </div>
 
 <div id="printReport"></div>
@@ -953,7 +965,7 @@ body.detective-fs .detective-fs-bar{display:block}
 const QUESTIONS_L1 = [{"q": "如图所示为A、B两人在同一直线上运动的位移图像，下列关于图像的分析正确的是", "options": ["0~2s内，A、B两人同向而行", "0~2s内，A、B两人相遇一次", "0~5s内，A走的路程比B走的路程多", "0~5s内，A的位移比B的位移大"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/97b43639596d1955.png"}, {"q": "一物体从静止开始在平直的路面上做匀加速直线运动,将此时刻记为t=0时刻,其速度的二次方v2随位移x变化的关系可用如图所示的v2-x图像表示。关于该物体的运动,下列说法正确的是", "options": ["物体的加速度为2 m/s2", "物体从0到12 m所用的时间为4 s", "物体在0~12 m内的平均速度为6 m/s", "物体在t=6 s时的速度大小为10 m/s"], "answer": [1], "multi": false, "explain": "", "image": "images/bec7d21221bcf730.webp"}, {"q": "一辆汽车以15 m/s的初速度在平直公路上匀加速运动,加速度大小为0.6 m/s2,加速10 s后,再以大小为3 m/s2的加速度匀减速刹车至停止,则汽车在整个过程中的位移大小为", "options": ["253.5 m", "127.5 m", "255 m", "306 m"], "answer": [0], "multi": false, "explain": "", "image": null}, {"q": "女子3 m跳板是中国跳水“梦之队”的传统优势项目。某跳水运动 员在踏板上起跳,我们通过录像观察到踏板和运动员要经历如图所示的状态,其中A为无人时踏板静止 点,B为人站在踏板上静止时的平衡点,C为人在起跳过程中人和踏板运动的最低点,则下列说法正确的是", "options": ["运动员在整个过程中受到踏板的支持力方向总是竖直向上", "运动员和踏板由B向C运动过程中,踏板对运动员的弹力越来越大", "运动员受到的支持力,是运动员的脚发生形变而产生的", "运动员在A点时受到的支持力为零"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/b8bc572c4efd44f8.webp"}, {"q": "一根轻弹簧两端受大小为10.0N，方向沿轻弹簧轴线的一对拉力时，轻弹簧伸长1.00 cm，现将轻弹簧上端固定，下端挂一重物，轻弹簧伸长1.35 cm,g取10 N/kg,则", "options": ["轻弹簧两端受大小为10.0N的拉力时，轻弹簧弹力为20.0N", "轻弹簧两端受大小为10.0N的拉力时，轻弹簧弹力为10.0N", "轻弹簧下端所挂重物的质量为1.35kg", "轻弹簧下端所挂重物的质量为2.70kg"], "answer": [1, 2], "multi": true, "explain": "", "image": null}, {"q": "下列关于摩擦力的说法中正确的是", "options": ["摩擦力的大小跟接触面的正压力成正比", "物体受到摩擦力的方向可以与该物体的运动方向成任意夹角", "在运动场上加速奔跑的运动员受到的摩擦力是滑动摩擦力", "沿平直公路匀速行驶的汽车所有车轮受到摩擦均与行驶方向相反"], "answer": [1], "multi": false, "explain": "", "image": null}, {"q": "小红在社会实践活动中帮妈妈做家务时，为了清扫沙发下的地面，用水平向右的力推着沙发缓慢移动，下列说法正确的是", "options": ["脚对地面的摩擦力方向向左", "地面对沙发的摩擦力方向向右", "人推沙发的力大于沙发对人的力", "若改用斜向下推，更容易推动"], "answer": [0], "multi": false, "explain": "", "image": null}, {"q": "某同学要喝水时需要把旋紧的杯盖拧下来，则该同学在用手旋转拧下杯盖的过程中，手和杯盖之间", "options": ["没有弹力", "没有摩擦力", "只有弹力，没有摩擦力", "弹力和摩擦力同时存在"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "某品牌激光打印机滚轮压紧A4纸后转动带动纸张进人打印机。假设每张A4纸的质量均相等，纸张之间、纸张与底板之间的动摩擦因数均相同。则在第1张纸送人打印机的过程中，下列说法正确的是", "options": ["第1张纸受到滚轮的摩擦力方向与纸张运动方向相反", "第1张纸对第2张纸的压力大于第2张纸对第1张纸的支持力", "滚轮与纸间的动摩擦因数小于纸张之间的动摩擦因数", "若因潮湿导致纸张之间的动摩擦因数不相同，则有可能多张纸一起被送人打印机中"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "两人进行击地传球，如图所示，一人将球传给另一人的过程中，在球碰到平面反弹瞬间，下列说法正确的是", "options": ["水平地面对篮球的弹力方向斜向右上方", "水平地面受到的压力是由于篮球发生了形变而产生的", "篮球在手中时所受重力方向垂直手掌方向向下", "篮球的重心一定位于篮球上最重的一点"], "answer": [1], "multi": false, "explain": "", "image": "images/ebbc322f34d37b93.webp"}, {"q": "如图甲所示，一轻质弹簧下端固定在水平面上，上端放一个质量为 m 的物块A。物块A静止后弹簧的长度为L1；若在物块A上端再放一个质量为2m的物块B，静止后弹簧的长度为 L2，弹簧始终处于弹性限度范围内，则弹簧的劲度系数及原长分别为", "options": ["K=2mg/L1-L2,L=3L1-L2", "K=2mg/L1-L2,L=3L1-L2/2", "K=mg/L1-L2,L=3L1-L2", "K=mg/L1-L2,L=3L1-L2/2"], "answer": [1], "multi": false, "explain": "", "image": "images/feaadd037ebeeca5.webp"}, {"q": "如图所示，将乒乓球用双面胶粘贴于烧杯底部，往烧杯中注入一些水，用细木棍轻微拨动乒乓球，乒乓球将会从杯底上升到水面。在乒乓球从杯底上升到水面的过程中，关于由烧杯、水和乒乓球组成的系统重心位置的变化，下列选项正确的是", "options": ["升高", "降低", "不变", "无法确定"], "answer": [1], "multi": false, "explain": "", "image": null}, {"q": "餐厅暖盘车的储盘装置示意图如图所示，三根完全相同的弹簧等间距竖直悬挂在水平固定圆环上，下端连接托盘。托盘上叠放若干相同的盘子，取走一个盘子，稳定后余下的正好升高补平。已知单个盘子的质量为 300g，相邻两盘间距1.0cm，重力加速度大小取10m/s^2。弹簧始终在弹性限度内，每根弹簧的劲度系数为", "options": ["10N/m", "100N/m", "200N/m", "300N/m"], "answer": [1], "multi": false, "explain": "", "image": "images/214fa5ccefd5c2dc.webp"}, {"q": "关于摩擦力与动摩擦因数，下列说法正确的是", "options": ["动摩擦因数与物体间压力的大小成正比", "物体所受摩擦力的方向一定与其运动的方向相反", "两物体间的滑动摩擦力总是大于它们之间的静摩擦力", "相互接触的物体相对静止时，物体间可能存在静摩擦力"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "剪纸艺术是我国古老的民间艺术之一，在“非遗进校园”活动中，剪纸艺人在教室里进行剪纸教学时，用一块磁铁将剪纸作品吸在竖直的磁性黑板上。下列关于各物体的受力情况正确的是", "options": ["剪纸对磁铁没有摩擦力作用", "剪纸对磁铁的摩擦力方向竖直向下", "磁铁对剪纸的压力是由于剪纸发生形变引起的", "磁铁对剪纸的摩擦力与黑板对剪纸的摩擦力大小不相等"], "answer": [3], "multi": false, "explain": "", "image": "images/0406af886c90093f.webp"}, {"q": "下列关于摩擦力的说法中正确的是", "options": ["摩擦力大小总跟接触面上的压力大小成正比", "摩擦力的方向一定与物体的运动方向相反", "关于μ=Ff/FN,动摩擦因数与滑动摩擦力成正比,Ff越大，μ越大", "两物体间有摩擦力就一定有弹力，且两者方向互相垂直"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "在机场经常要用传送带将物件送上飞机，其装置的简化图如图所示，传送带沿顺时针匀速转动。在传送带底端A处轻轻放一货箱，货箱经过短暂的加速过程，与传送带达到共同速度后一起运动一段时间，最终将货箱送到飞机上面，不计空气阻力，则下列说法中正确的是", "options": ["整个过程，货箱始终受到三个力作用", "加速过程受三个力，匀速过程受两个力", "在加速过程中，货箱受到摩擦力的方向沿着斜面向上", "共速后，货箱随着传送带一起匀速运动，因而不受摩擦力作用"], "answer": [0, 2], "multi": true, "explain": "", "image": "images/7d9c5d15b6b41431.webp"}, {"q": "如图所示，A为长木板，上表面粗糙，在水平面上以速度v1向右匀速运动，物块B在木板A的上面以速度v2向右匀速运动，下列判断正确的是", "options": ["若 v1=v2，A,B之间无滑动摩擦力", "若 v1>v2，B受到A所施加的向右的滑动摩擦力", "若 v1<v2，B受到A所施加的向右的滑动摩擦力", "若 v1>v2，A受到B所施加的向右的滑动摩擦力"], "answer": [0, 1], "multi": true, "explain": "", "image": "images/3529f59ab79f8e40.webp"}, {"q": "一块质量为1kg、长为0.4m的匀质长木板放在固定的水平桌面上，已知木板与桌面间的动摩擦因数为μ=0.2。重力加速度g取10m/s^2，当用水平力F=3N推木板，使它经过如图所示的位置时，桌面对木板的摩擦力大小为", "options": ["3N", "2N", "1.5N", "0.5N"], "answer": [1], "multi": false, "explain": "", "image": "images/bb9fefc49d56a51f.webp"}, {"q": "如图所示，质量为m的木块在质量为M的长木板上滑行，木板与地面间的动摩擦因数为μ1，木块与木板间的动摩擦因数为μ2，重力加速度为g，木板一直静止，那么木块与木板间、木板与地面间的摩擦力大小分别为", "options": ["μ2mg  μ1Mg", "μ2mg  μ2mg", "μ2mg  μ1(M+m)g", "μ2mg  μ1Mg+μ2mg"], "answer": [1], "multi": false, "explain": "", "image": "images/83fd7b9a534fb850.webp"}];
 const QUESTIONS_L2 = [{"q": "如图所示，小明手握酱油瓶，酱油瓶瓶身竖直，使酱油瓶在水平面内做匀速直线运动，下列说法正确的是", "options": ["手对酱油瓶的弹力是由酱油瓶发生弹性形变产生的", "手对酱油瓶的摩擦力和酱油瓶受到的重力是一对平衡力", "酱油瓶受到的摩擦力大小一定与手对酱油瓶的弹力成正比", "酱油瓶受到的重力和酱油瓶对手的摩擦力是一对相互作用力"], "answer": [1], "multi": false, "explain": "", "image": "images/0844ac0547228bb7.webp"}, {"q": "如图所示，物体A,B叠放在粗糙水平面上，用绳子水平拉物体B，力的大小为F，该力使A随B一起向右做匀速直线运动，则与物体B发生作用与反作用的力有", "options": ["三对", "四对", "五对", "六对"], "answer": [2], "multi": false, "explain": "", "image": "images/278e8914645583f4.webp"}, {"q": "一根轻质弹簧竖直悬挂在天花板上，下端悬挂一小球，弹簧和小球的受力如图所示，下列说法正确的是", "options": ["F2的反作用力是F3", "F1的施力者是弹簧", "F4的反作用力是F1", "F3的施力者是小球"], "answer": [0, 3], "multi": true, "explain": "", "image": "images/2611fa7b637a54d7.webp"}, {"q": "如图所示，一木箱放在水平面上，木箱质量为M，人的质量为m，人站在木箱里用力F向上推木箱，则下列说法正确的是", "options": ["木箱对人的作用力大小为mg", "人对木箱作用力的合力大小为mg+F", "地面对木箱的支持力大小为Mg+mg-F", "木箱对地面的压力大小为Mg+mg+F"], "answer": [0], "multi": false, "explain": "", "image": "images/b6163113ee0d5f11.webp"}, {"q": "在某次滑雪训练中，滑雪者沿倾角为α的山坡A滑下，然后又滑上倾角为β的山坡B，α>β，如图所示。下列说法正确的是", "options": ["在A,B两山坡上运动时，滑雪者都受到重力、支持力和摩擦力三个力的作用", "在A,B两山坡上运动时，滑雪者都受到重力、支持力、下滑力和摩擦力四个力的作用", "滑雪者在山坡A上运动时所受的摩擦力是动力，在山坡B上运动时所受的摩擦力是阻力", "在A,B两山坡上运动时，滑雪者所受的摩擦力均是阻力"], "answer": [0, 3], "multi": true, "explain": "", "image": "images/bd46244581ccca91.webp"}, {"q": "如图所示，A,B两长方体木块放在水平面上，它们的高度相等，长木板C放在它们上面。用水平力F拉木块A，使A,B,C一起沿水平面向右匀速运动，则", "options": ["A对C的摩擦力向右", "C对A的摩擦力向右", "B对C的摩擦力向右", "C对B的摩擦力向右"], "answer": [0, 3], "multi": true, "explain": "", "image": "images/20b7cb8629b85bf6.webp"}, {"q": "力的合成和分解在生产和生活中有着重要的作用，下列说法中正确的是", "options": ["高大的桥要建很长的引桥，减小斜面的倾角，是为了减小汽车重力平行于桥面向下的分力", "把滑梯设计得陡一些，可以减小下滑时的摩擦力", "运动员做引体向上（缓慢上升）动作时，双臂张开很大的角度时要比双臂竖直平行时觉得手臂用力大，是因为张开时手臂产生的合力增大的缘故", "帆船能逆风行驶，说明风力一定能分解出沿船前进方向的分力"], "answer": [0, 1, 3], "multi": true, "explain": "", "image": null}, {"q": "作用于同一点的两个力，大小分别为F1=12N，F2=6N，这两个力的合力F与F1的夹角不可能为", "options": ["5°", "15°", "25°", "35°"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "如图所示是李强同学设计的一个小实验。他将细绳的一端系在手指上，绳的另一端系在直杆的A端，杆的左端顶在掌心上，组成一个“三角支架”。在杆的A端悬挂不同重物，并保持静止。下列正确的说法是", "options": ["绳子是被拉伸的，杆是被压缩的", "杆对手掌施加作用力的方向沿杆由C指向A", "绳对手指施加作用力的方向沿绳由A指向B", "所挂重物质量越大，绳和杆对手的作用力也越大"], "answer": [0, 3], "multi": true, "explain": "", "image": "images/8d273d9c082d5a88.webp"}, {"q": "如图耕地过程中，耕索与水平方向成θ角，牛通过耕索拉犁的力为F，犁对耕索的拉力为T，忽略耕索质量，则", "options": ["耕索对犁拉力的水平分力为Fsinθ", "耕索对犁拉力的竖直分力为Fcosθ", "犁匀速前进时，F和T的合力为零", "犁加速前进时，F和T大小相等"], "answer": [3], "multi": false, "explain": "", "image": "images/158da0a43a53b29d.webp"}, {"q": "将完全相同的原木按图（a）所示堆放。设原木半径为R，重力为G。若不考虑原木之间的摩擦，最上面三根原木截面图可视作图（b）一样的“品”字形。最上面这根原木对其下面两根原木的作用力大小是", "options": ["1/2G", "根号3除以3G", "根号3除以2G", "1G"], "answer": [1], "multi": false, "explain": "", "image": "images/e591be302e92361c.webp"}, {"q": "如图甲所示，佩戴口罩能有效地阻隔空气中病毒的传播。若将口罩带套在耳朵上的情景简化为如图乙所示，AB,CD分别为口罩带的一部分，其中AB段水平，CD段与水平方向夹角为60°，且AB,CD在同一竖直平面内。若弹性口罩带的弹力大小遵循胡克定律，且劲度系数为k=200*√3N/m，已知佩戴在单侧耳朵上的口罩带的伸长量为x=5cm，不计口罩带的重力及与皮肤间的摩擦。则口罩带对单侧耳朵的作用力大小为", "options": ["30N", "30√3N", "60N", "60√3N"], "answer": [0], "multi": false, "explain": "", "image": "images/fec988b2bd91dd40.webp"}, {"q": "明朝谢肇的《五杂组》中记载：“明姑苏虎丘寺庙倾侧，议欲正之，非万不得不可。一游僧见之，曰：无烦也，我能正之。”游僧每天将木楔从塔身倾斜一侧的砖缝间敲进去，经月余扶正了塔身。假设所用的木楔为等腰三角形，木楔的顶角为θ，现在木楔背上加一力F，方向如图所示，则木楔两侧产生推力N的大小为", "options": ["F/2cosθ", "F/2sinθ", "F/2cos（θ/2）", "F/2sin（θ/2）"], "answer": [3], "multi": false, "explain": "", "image": "images/ad225d05d60ff098.webp"}, {"q": "如图所示，粗糙的木块A、B叠在一起，静止于倾角为θ的固定斜面上。木块B的受力个数为", "options": ["3", "4", "5", "6"], "answer": [2], "multi": false, "explain": "", "image": "images/7f8506bc36fee905.webp"}, {"q": "如图所示，质量均为m的两木块a与b叠放在水平地面上，a、b分别受到方向相反的水平拉力的作用，两力大小均为F，两木块保持静止状态，则", "options": ["a、b之间一定存在静摩擦力", "b与地面之间一定存在静摩擦力", "b与地面之间一定不存在静摩擦力", "地面对b的支持力一定大于2mg"], "answer": [0, 2], "multi": true, "explain": "", "image": "images/747b6e44c232a98d.webp"}, {"q": "如图所示，一个“Y”字形弹弓顶部两端系着两根相同的橡皮条，橡皮条的原长均为L，橡皮条的末端连接裹片(长度不计)，将弹丸放在裹片中，每根橡皮条均被拉伸至长度为2L，释放裹片，可将弹丸弹出，若此时两橡皮条间的夹角为60°，释放瞬间弹丸受到的弹力大小为F，已知橡皮条的弹力满足胡克定律且橡皮条始终处于弹性限度内，则橡皮条的劲度系数为", "options": ["F/L", "√3F/L", "√3F/2L", "√3F/3L"], "answer": [3], "multi": false, "explain": "", "image": "images/13a9649d0f0df99e.webp"}, {"q": "如图所示，某钢制工件上开有一个楔形凹槽，凹槽的截面是一个直角三角形ABC,∠CAB= 30°,∠ABC= 90°,∠ACB =60°。在凹槽中放有一个光滑的金属球，当金属球静止时金属球对凹槽的AB边的压力为F，对BC边的压力为F2/F1的值为", "options": ["46025", "√3/2", "√3/3", "√3/5"], "answer": [2], "multi": false, "explain": "", "image": "images/5fa5df50f0bf85e2.webp"}, {"q": "如图所示，将一个已知力F分解为F1和F2,已知F=10N,F1与F的夹角为37°(已知sin 37°=0.6,cos37°=0.8),则F2的大小", "options": ["可能大于10N", "可能小于10N", "不可能等于10N", "最小值为8N"], "answer": [0, 2], "multi": true, "explain": "", "image": "images/670b8cdbd9fa507d.webp"}];
 const QUESTIONS_L3 = [{"q": "如图,弹簧测力计下端挂有一质量为0.20kg的光滑均匀球体,球静止于有固定挡板的斜面上，斜面倾角为30°,挡板与斜面夹角为60°。若弹簧测力计位于竖直方向，读数为1.0N，g取10m/s，挡板对球体支持力的大小为", "options": ["√3/3", "1", "2√3/3", "2"], "answer": [0], "multi": false, "explain": "", "image": "images/6e851e0aed4d5373.webp"}, {"q": "图甲鸡蛋收纳架，利用斜坡使鸡蛋自动滚下，斜坡底端有一竖直挡板。现将5个鸡蛋放置在鸡蛋架上，将鸡蛋简化为质量为m，半径为R的球，图乙为正视图。已知斜坡倾角θ=30，重力加速度大小为g，不计一切摩擦。下列说法正确的是", "options": ["鸡蛋架对5号鸡蛋的作用力大小为mg", "4号鸡蛋对5号鸡蛋的支持力大小为mg", "鸡蛋架对4号鸡蛋的支持力大小为1/2mg", "竖直挡板对1号鸡蛋的支持力大小为5√3/3"], "answer": [3], "multi": false, "explain": "", "image": "images/49461f4662970349.webp"}, {"q": "如图所示，密绕在轴上的卷纸用两条轻绳拴着悬挂在竖直墙壁的A、A\"点。随着卷纸的使用，卷纸静止时受到墙壁的支持力和轻绳对卷纸轴的拉力大小变化情况是(不计墙壁和纸间的摩擦)", "options": ["支持力减小", "拉力增大", "支持力和拉力的合力方向竖直向下", "支持力和拉力的合力大小始终不变"], "answer": [0, 2], "multi": true, "explain": "", "image": "images/66c3064f74f5d7db.webp"}, {"q": "用绳AO、BO悬挂一个重物，BO水平，O为半圆形支架的圆心，悬点A和B在支架上。悬点A固定不动，将悬点B从图所示位置沿支架逐渐移动到C点的过程中，绳OA和绳OB上的拉力大小的变化情况是", "options": ["OA绳上的拉力逐渐减小", "OA绳上的拉力先减小后增大", "OB绳上的拉力逐渐增大", "OB绳上的拉力先减小后增大"], "answer": [0, 3], "multi": true, "explain": "", "image": "images/7bc99f3f63f3329b.png"}, {"q": "如图所示，重力为G的木块，恰好能沿倾角0的斜面匀速下滑，现用平行斜面向上的力F将木块沿斜面匀速向上推，则F的大小应该为", "options": ["Gsin2θ", "2Gsinθ", "Gtan2θ", "Gtanθ"], "answer": [1], "multi": false, "explain": "", "image": "images/21bcb110ea3d410b.png"}, {"q": "如图所示，重力G＝30 N的光滑小球放在倾角为30°的固定斜面上，用竖直挡板挡住而处于静止状态。则挡板对小球弹力的大小为", "options": ["10 N", "10√3 N", "15 N", "30 N"], "answer": [1], "multi": false, "explain": "", "image": "images/6261b4614100c199.webp"}, {"q": "如图所示，用两根轻绳OA、OB悬挂一重物，OA与竖直方向的夹角为30°且保持不变，OB由水平方向缓慢转动到竖直方向，重物始终保持静止。在此过程中，下列说法正确的是", "options": ["OA绳的拉力一直减小", "OA绳的拉力先减小后增大", "OB绳的拉力先减小后增大", "OB绳的拉力一直增大"], "answer": [0, 2], "multi": true, "explain": "", "image": "images/f84eb57688058d01.png"}, {"q": "下列说法正确的是", "options": ["拳击手一拳击出，没有击中对方，这时只有施力物体，没有受力物体", "三个共点力，大小分别为3N、5N、6N，合力的最小值为2N", "质量分布均匀、形状规则的物体，其重心一定在物体上", "大小不变的两个力F1和F2，二者夹角越小合力F一定越大"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "如图所示，水平地面上有重力均为40 N的A、B两木块，它们之间夹有被压缩了2.0 cm的轻质弹簧，已知弹簧的劲度系数k=400 N/m，两木块与水平地面间的动摩擦因数均为0.25，系统处于静止状态。现用F=10N的水平力推木块B，假设最大静摩擦力等于滑动摩擦力，则力F作用后", "options": ["木块A所受静摩擦力大小为10 N", "木块B所受静摩擦力大小为2.0 N", "木块B所受静摩擦力为0", "弹簧的压缩量变为2.5 cm"], "answer": [1], "multi": false, "explain": "", "image": "images/e7ac63eb21954137.webp"}, {"q": "某汽车刹车后的位移—速度关系满足x=20.25-0.5v*v，其中x与v的单位分别是m和m/s．下列判断正确的是", "options": ["汽车刹车时的初速度为9m/s，加速度大小为2m/s2", "汽车刹车后前5s内的位移为20 m", "汽车刹车后第5s内的位移为0.25 m", "汽车刹车后6s末的速度大小为3m/s"], "answer": [0, 2], "multi": true, "explain": "", "image": null}, {"q": "倾角为α、质量M为的斜面体静止在水平桌面上，质量为m的木块静止在斜面体上，木块与斜面体之间的动摩擦因数为μ，下列结论正确的是", "options": ["木块受到的摩擦力大小是μmgcosα", "斜面体对木块的作用力大小是mg", "若对m施加一个沿斜面向上的力，M、m都仍然静止，则M与m之间的摩擦力有可能大小不变", "若对m施加一个沿斜面向上的力，M、m都仍然静止，则M与桌面之间的摩擦力有可能大小不变"], "answer": [1, 2], "multi": true, "explain": "", "image": "images/783a61fb2e013b98.webp"}, {"q": "探究小车速度随时间变化的规律的实验中下列做法正确的是", "options": ["先释放小车，再接通电源", "实验时必须调节定滑轮的高度，使细线与长木板平行", "将接好纸带的小车停在靠近滑轮处", "将接好纸带的小车停在靠近打点计时器处"], "answer": [1, 3], "multi": true, "explain": "", "image": null}, {"q": "某同学沿400 m标准跑道跑完一圈回到出发点，用时80 s。关于这一过程，下列说法正确的是", "options": ["该同学的位移大小为400 m", "该同学的路程为0", "该同学的平均速度大小为0", "该同学的平均速度大小为5 m/s"], "answer": [2], "multi": false, "explain": "", "image": null}, {"q": "汽车以15 m/s的速度行驶，司机刹车后汽车做匀减速直线运动，加速度大小为3 m/s2。则刹车后6 s内汽车的位移大小为", "options": ["30 m", "37.5 m", "45 m", "54 m"], "answer": [1], "multi": false, "explain": "", "image": null}, {"q": "关于重力与弹力，下列说法正确的是", "options": ["物体的重心一定在物体上", "轻绳对物体的拉力方向总是沿绳指向绳收缩的方向", "两个相互接触的物体之间一定有弹力作用", "弹簧的弹力大小总是与弹簧的长度成正比"], "answer": [1], "multi": false, "explain": "", "image": null}, {"q": "如图所示，两个共点力F1、F2的大小均为10 N，夹角为120°，则它们的合力大小为", "options": ["0", "10", "10√3", "20"], "answer": [1], "multi": false, "explain": "", "image": "images/bb32242ba89d8d93.webp"}, {"q": "关于匀变速直线运动，下列说法正确的是", "options": ["在任意相等的时间内，速度的变化量都相同", "在任意连续相等的时间内，位移之差都相同", "加速度方向与速度方向相同时，物体做加速运动", "加速度逐渐减小时，物体的速度一定逐渐减小"], "answer": [0, 1, 2], "multi": true, "explain": "", "image": null}, {"q": "已知物体在一条直线上运动，下列说法正确的是", "options": ["加速度增大，速度一定增大", "物体有加速度，速度一定增大", "速度变化越快，加速度一定越大", "加速度方向改变，速度方向也随之改变"], "answer": [2], "multi": false, "explain": "", "image": null}, {"q": "下列说法中正确的是", "options": ["由胡克定律可知，弹簧的弹力与弹簧的长度成正比", "放在斜面上的物体对斜面产生了压力，其原因是物体发生了形变", "接触面间的摩擦力方向总是与这个接触面间的弹力方向平行", "滑动摩擦力的方向总是和物体的运动方向相反"], "answer": [1], "multi": false, "explain": "", "image": null}];
-const QUESTIONS_L4 = [{"q": "甲.乙两汽车在同一直线上运动，经过同一位置时开始计时，它们的图像如图所示，则(  )", "options": ["甲做加速度增大的运动", "甲的加速度大小为1", "乙的初速度大小为4", "2s时两车再次相遇"], "answer": [1], "multi": false, "explain": "", "image": "images/69a65bee73f1f8c4.webp"}, {"q": "如图所示，足够长的斜面体静止在粗糙水平地面上，质量为m的物体正以速度沿斜面向下做匀速直线运动，某时刻若对物体施加一垂直斜面向下的力F后，下列说法正确的是(  )", "options": ["物体仍将沿斜面向下匀速运动", "物体沿斜面下滑的过程中，斜面体可能运动", "物体沿斜面下滑的过程中，斜面体受到地面的摩擦力为零", "物体沿斜面下滑的过程中，斜面体受到地面的摩擦力向左"], "answer": [2], "multi": false, "explain": "", "image": "images/b181c85d501fe862.webp"}, {"q": "如图所示，厢式汽车停放在水平地面上.一条长的不可伸长的轻绳两端分别拴在相距为L的a.b两点，让轻绳穿过质量为m的光滑环，将光滑圆环悬挂起来，此时轻绳拉力为.此后将汽车停放在倾角为的斜面上，此时轻绳的拉力为.则的值为(  )", "options": ["01:01:00", "2：根号三", "根号三：根号二", "根号十三：二倍根号三"], "answer": [3], "multi": false, "explain": "", "image": "images/c775034a30437773.webp"}, {"q": "乒乓球是我国的国球，我国运动员多次包揽国际大赛金牌，如图是某同学练习乒乓球时将乒乓球置于球拍中心，并推动乒乓球沿水平直线向前运动，运动过程中球与球拍始终保持相对静止，忽略摩擦力及空气对乒乓球的影响，则(  )", "options": ["乒乓球受到的合外力为零", "球拍对乒乓球的作用力为零", "乒乓球受到沿水平方向的合外力", "球拍对乒乓球作用力的方向竖直向上"], "answer": [2], "multi": false, "explain": "", "image": "images/d89f313807330c26.webp"}, {"q": "如图所示，A.B.C三个小球的质量分别为3m.2m.m，轻质弹簧一端固定在斜面顶端，另一端与A球相连，A.B间固定一个轻杆，B.C间由一轻质细线连接，倾角为θ的光滑斜面固定在地面上，弹簧.轻杆与细线均平行于斜面，初始系统处于静止状态，细线被烧断的瞬间，已知重力加速度为g.下列说法正确的是(    )", "options": ["A球的受力情况未变，加速度为零", "B球的加速度沿斜面向上，大小为gsinθ", "A.B两个小球的加速度均沿斜面向上，大小均为gsinθ/3", "A.B之间杆的拉力大小为12mgsinθ/5"], "answer": [3], "multi": false, "explain": "", "image": "images/92f224850e750648.webp"}, {"q": "缆车是风景游览区的交通工具，局部如图所示，质量为M的缆车车厢通过悬臂固定在缆绳上，缆绳与水平方向夹角为θ，当缆绳带动车厢以加速度a匀加速向上运动时，质量为m的货物在车厢底板中与车厢相对静止.已知悬臂竖直，重力加速度为g，则(  )", "options": ["悬臂对车厢的作用力竖直向上", "车厢(含货物)的合力大小为（M+m）a", "底板对货物的支持力大小为mg", "底板对货物摩擦力大小为macosθ"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/2b3ed8a544b61225.webp"}, {"q": "如图甲所示，2025蛇年春晚，国产宇树科技机器人集体扭秧歌引人注目，动作丝滑堪比人类.图乙记录其中一台机器人在一段时间内运动的速度-时间图像，下列说法正确的是(  )", "options": ["0-4s内，机器人的平均速度大小为2.4m/s", "4-12s内，机器人做匀速直线运动的速度大小为4.0m/s", "12-14s内，机器人的加速度大小为0.1", "12-14s内，机器人的位移大小为16.4m"], "answer": [1, 2], "multi": true, "explain": "", "image": "images/2fee50b0917a3ad4.webp"}, {"q": "如图，直线a和曲线b分别是在平直公路上行驶的汽车a和b的位置—时间(x-t)图线，由图可知(  )", "options": ["在时刻t1，a车追上b车", "在时刻t2，a.b两车运动方向相反", "在t1到t2这段时间内，b车的速率先减少后增加", "在t1到t2这段时间内，b车的速率一直比a车大"], "answer": [1, 2], "multi": true, "explain": "", "image": "images/8dc5c40209873ed7.webp"}, {"q": "如图所示，一质量m2＝10kg的物体B放在沿平直轨道向左行驶的车厢底板上，并用竖直细绳通过光滑的定滑轮连接质量m1＝5kg的物体A.当车向左做匀加速运动时，与物体A相连接的细绳与竖直方向的夹角θ=30°，物体B与车厢相对静止.g＝10m/s2，则下列说法正确的是(      )", "options": ["车厢的加速度为5m/s2", "细绳对物体A的拉力100√3/3", "车厢底板对物体B的支持力FN为50N", "物体B所受车厢底板的摩擦力f为100√3/3"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/ba83db52eccc70ba.webp"}, {"q": "关于速度和加速度，下列说法正确的是(     )", "options": ["物体的速度越大，其加速度越大", "加速度为正值说明物体在加速，加速度为负值说明物体在减速", "速度变化量越大，其加速度越大", "速度变化率越大，说明物体的速度变化越快"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "对于重力.重心.弹力的认识，下列说法正确的是(  )", "options": ["物体在地球表面上任意位置的重力大小处处相等", "重心是物体的质量等效中心，一定在物体上", "物体产生弹力是因为物体发生了弹性形变", "物体产生的弹力作用对象是物体自身"], "answer": [2], "multi": false, "explain": "", "image": null}, {"q": "如图所示，水平桌面上有一块薄纸板，板上放着一只质量为m的水杯，某同学在桌边猛地将纸板从水杯下水平拉出，水杯与纸板分离后继续在桌面上滑行，最终没有滑出桌面.若水杯.纸板.桌面两两之间的动摩擦因数μ均相等，则(     )", "options": ["若增大拉力，水杯在纸板上滑动过程中受到纸板的摩擦力将增大", "纸板从水杯下拉出后，水杯在桌面上滑行时，桌面对水杯的摩擦力的方向向右", "纸板从水杯下拉出前后，水杯所受的摩擦力由小变大", "纸板向右拉出时，水杯在纸板上滑动过程中受到纸板的摩擦力的方向向右"], "answer": [3], "multi": false, "explain": "", "image": "images/3a4307e38c8f1d14.webp"}, {"q": "榫卯结构是中国传统建筑.家具和其他木制器具的主要结构方式.如图甲所示为榫眼的凿削操作，图乙为截面图，凿子尖端夹角为，在凿子顶部施加竖直向下的力时，其竖直面和侧面对两侧木头的压力分别为和.不计凿子的重力及摩擦力，下列说法正确的是(  )", "options": ["F1=F2", "夹角越小，越大", "F2=FsinΘ", "夹角越大，凿子越容易凿入木头"], "answer": [1], "multi": false, "explain": "", "image": "images/4c1b89871ba622ec.webp"}, {"q": "某质点沿x轴运动的位移—时间图像如图所示，时间内是倾斜直线，时间内是抛物线的一部分，在时间内，下列说法正确的是(     )", "options": ["t1时刻质点的速度等于零", "t2时刻质点的加速度发生突变", "t3时刻质点的速度最大", "t3——t5时间内质点做曲线运动"], "answer": [1], "multi": false, "explain": "", "image": "images/ffb9d104e2cbef7f.webp"}, {"q": "如图所示，某同学将一篮球放在光滑的斜坡上用光滑的竖直挡板挡住来探究三力静态平衡和动态平衡.她先挡住篮球让它处于静止状态，然后缓慢地把挡板绕其与坡面的接触轴沿逆时针方向转一个较小角度(小于斜坡的倾角).已知篮球的重力为G，斜坡的倾角为θ，下列说法正确的是(  )", "options": ["篮球处于静止状态时，挡板对篮球的弹力大小为Gsinθ", "篮球处于静止状态时，斜坡对篮球的弹力大小为Gcosθ", "在缓慢转动挡板的过程中，挡板对篮球的弹力逐渐减小", "在缓慢转动挡板的过程中，斜坡对篮球的弹力逐渐增大"], "answer": [2], "multi": false, "explain": "", "image": "images/a419b0f34c8805b8.webp"}, {"q": "如图，水平向右的恒力F作用在物块B上，使得质量均为1kg的物块A.B一起向右做匀速直线运动，已知A.B间，B与地面间的动摩擦因数均为0.2，取.则(  )", "options": ["A受到水平向右的摩擦力", "B共受到5个力", "作用在B上的恒力F大小为2N", "地面对B的摩擦力水平向左，大小为4N"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/e66608b626e6d7eb.webp"}, {"q": "如图所示，A.B两球质量均为m，固定在轻弹簧的两端，分别用细绳悬于O点，其中球A处在光滑竖直墙面和光滑水平墙面的交界处，已知两球均处于平衡状态，OAB恰好构成一个正三角形，则下列说法正确的是(重力加速度为g)", "options": ["球A可能受到四个力的作用", "弹簧对球A的弹力大于对球B的弹力", "绳OB对球B的拉力大小一定等于mg", "绳OA对球A的拉力大小等于或小于1.5mg"], "answer": [0, 2, 3], "multi": true, "explain": "", "image": "images/aca27d18407b5b90.webp"}, {"q": "关于速度.速度变化量.加速度，下列说法正确的是", "options": ["加速度为正，物体的速度一定增大", "加速度增大，物体的速度一定增大", "速度变化量越大，物体的速度越大", "速度变化越快，物体的加速度越大"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "北京时间2025年04月24 日17时17分神舟二十号载人飞船成功发射.神舟二十号载人飞船入轨后，采用自主快速交会对接模式，约6.5小时后对接于天和核心舱径向端口，形成三船三舱组合体.运行在离地面400 km高度的轨道上，速度大小约为7.78km/s，下列说法正确的是", "options": ["“17时17分”是时间", "“6.5 小时”是时刻", "为了能精确完成对接，不能将载人飞船看成质点", "组合体绕地球一周，平均速度约为7.78 km/s"], "answer": [2], "multi": false, "explain": "", "image": "images/e7f872d8f5064b8a.webp"}, {"q": "一辆汽车正在平直的路面上以大小为32m/s的速度匀速行驶，某时刻发现前方有险情立即刹车，设刹车过程为匀减速运动，刹车的加速度大小为8，以汽车行驶的方向为正方向，则刹车后5s 内汽车的平均速度为", "options": ["12 m/s", "-12 m/s", "12.8m/s", "-12.8m/s"], "answer": [2], "multi": false, "explain": "", "image": null}, {"q": "某动车进站前以速度v匀速直线行驶，A是站台外电线杆，B是站台内电线杆，动车车头通过电线杆A 时开始刹车，前三节车厢通过电线杆B 用时为t，动车停下时刚好有四节车厢通过电线杆B，每节车厢的长度均为L，设动车刹车过程为匀减速运动，则下列判断正确的是", "options": ["第四节车厢通过电线杆B 所用的时间小于t", "动车刹车的加速度大小为2L/t*t", "第一节车厢通过电线杆 B 所用的时间为(√3-√2)/t", "A.B两电线杆间的距离为v*v*t*t/4L-4L"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/46f52fbc6c3e22a5.webp"}];
+const QUESTIONS_L4 = [{"q": "甲.乙两汽车在同一直线上运动，经过同一位置时开始计时，它们的图像如图所示，则(  )", "options": ["甲做加速度增大的运动", "甲的加速度大小为1", "乙的初速度大小为4", "2s时两车再次相遇"], "answer": [1], "multi": false, "explain": "", "image": "images/69a65bee73f1f8c4.webp"}, {"q": "如图所示，足够长的斜面体静止在粗糙水平地面上，质量为m的物体正以速度沿斜面向下做匀速直线运动，某时刻若对物体施加一垂直斜面向下的力F后，下列说法正确的是(  )", "options": ["物体仍将沿斜面向下匀速运动", "物体沿斜面下滑的过程中，斜面体可能运动", "物体沿斜面下滑的过程中，斜面体受到地面的摩擦力为零", "物体沿斜面下滑的过程中，斜面体受到地面的摩擦力向左"], "answer": [2], "multi": false, "explain": "", "image": "images/b181c85d501fe862.webp"}, {"q": "如图所示，厢式汽车停放在水平地面上.一条长的不可伸长的轻绳两端分别拴在相距为L的a.b两点，让轻绳穿过质量为m的光滑环，将光滑圆环悬挂起来，此时轻绳拉力为.此后将汽车停放在倾角为的斜面上，此时轻绳的拉力为.则的值为(  )", "options": ["01:01:00", "2：根号三", "根号三：根号二", "根号十三：二倍根号三"], "answer": [3], "multi": false, "explain": "", "image": "images/c775034a30437773.webp"}, {"q": "乒乓球是我国的国球，我国运动员多次包揽国际大赛金牌，如图是某同学练习乒乓球时将乒乓球置于球拍中心，并推动乒乓球沿水平直线向前运动，运动过程中球与球拍始终保持相对静止，忽略摩擦力及空气对乒乓球的影响，则(  )", "options": ["乒乓球受到的合外力为零", "球拍对乒乓球的作用力为零", "乒乓球受到沿水平方向的合外力", "球拍对乒乓球作用力的方向竖直向上"], "answer": [2], "multi": false, "explain": "", "image": "images/d89f313807330c26.webp"}, {"q": "如图所示，A.B.C三个小球的质量分别为3m.2m.m，轻质弹簧一端固定在斜面顶端，另一端与A球相连，A.B间固定一个轻杆，B.C间由一轻质细线连接，倾角为θ的光滑斜面固定在地面上，弹簧.轻杆与细线均平行于斜面，初始系统处于静止状态，细线被烧断的瞬间，已知重力加速度为g.下列说法正确的是(    )", "options": ["A球的受力情况未变，加速度为零", "B球的加速度沿斜面向上，大小为gsinθ", "A.B两个小球的加速度均沿斜面向上，大小均为gsinθ/3", "A.B之间杆的拉力大小为12mgsinθ/5"], "answer": [3], "multi": false, "explain": "", "image": "images/92f224850e750648.webp"}, {"q": "缆车是风景游览区的交通工具，局部如图所示，质量为M的缆车车厢通过悬臂固定在缆绳上，缆绳与水平方向夹角为θ，当缆绳带动车厢以加速度a匀加速向上运动时，质量为m的货物在车厢底板中与车厢相对静止.已知悬臂竖直，重力加速度为g，则(  )", "options": ["悬臂对车厢的作用力竖直向上", "车厢(含货物)的合力大小为（M+m）a", "底板对货物的支持力大小为mg", "底板对货物摩擦力大小为macosθ"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/2b3ed8a544b61225.webp"}, {"q": "如图甲所示，2025蛇年春晚，国产宇树科技机器人集体扭秧歌引人注目，动作丝滑堪比人类.图乙记录其中一台机器人在一段时间内运动的速度-时间图像，下列说法正确的是(  )", "options": ["0-4s内，机器人的平均速度大小为2.4m/s", "4-12s内，机器人做匀速直线运动的速度大小为4.0m/s", "12-14s内，机器人的加速度大小为0.1", "12-14s内，机器人的位移大小为16.4m"], "answer": [1, 2], "multi": true, "explain": "", "image": "images/2fee50b0917a3ad4.webp"}, {"q": "如图，直线a和曲线b分别是在平直公路上行驶的汽车a和b的位置—时间(x-t)图线，由图可知(  )", "options": ["在时刻t1，a车追上b车", "在时刻t2，a.b两车运动方向相反", "在t1到t2这段时间内，b车的速率先减少后增加", "在t1到t2这段时间内，b车的速率一直比a车大"], "answer": [1, 2], "multi": true, "explain": "", "image": "images/8dc5c40209873ed7.webp"}, {"q": "如图所示，一质量m2＝10kg的物体B放在沿平直轨道向左行驶的车厢底板上，并用竖直细绳通过光滑的定滑轮连接质量m1＝5kg的物体A.当车向左做匀加速运动时，与物体A相连接的细绳与竖直方向的夹角θ=30°，物体B与车厢相对静止.g＝10m/s2，则下列说法正确的是(      )", "options": ["车厢的加速度为5m/s2", "细绳对物体A的拉力100√3/3", "车厢底板对物体B的支持力FN为50N", "物体B所受车厢底板的摩擦力f为100√3/3"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/ba83db52eccc70ba.webp"}, {"q": "关于速度和加速度，下列说法正确的是(     )", "options": ["物体的速度越大，其加速度越大", "加速度为正值说明物体在加速，加速度为负值说明物体在减速", "速度变化量越大，其加速度越大", "速度变化率越大，说明物体的速度变化越快"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "对于重力.重心.弹力的认识，下列说法正确的是(  )", "options": ["物体在地球表面上任意位置的重力大小处处相等", "重心是物体的质量等效中心，一定在物体上", "物体产生弹力是因为物体发生了弹性形变", "物体产生的弹力作用对象是物体自身"], "answer": [2], "multi": false, "explain": "", "image": null}, {"q": "如图所示，水平桌面上有一块薄纸板，板上放着一只质量为m的水杯，某同学在桌边猛地将纸板从水杯下水平拉出，水杯与纸板分离后继续在桌面上滑行，最终没有滑出桌面.若水杯.纸板.桌面两两之间的动摩擦因数μ均相等，则(     )", "options": ["若增大拉力，水杯在纸板上滑动过程中受到纸板的摩擦力将增大", "纸板从水杯下拉出后，水杯在桌面上滑行时，桌面对水杯的摩擦力的方向向右", "纸板从水杯下拉出前后，水杯所受的摩擦力由小变大", "纸板向右拉出时，水杯在纸板上滑动过程中受到纸板的摩擦力的方向向右"], "answer": [3], "multi": false, "explain": "", "image": "images/3a4307e38c8f1d14.webp"}, {"q": "榫卯结构是中国传统建筑.家具和其他木制器具的主要结构方式.如图甲所示为榫眼的凿削操作，图乙为截面图，凿子尖端夹角为，在凿子顶部施加竖直向下的力时，其竖直面和侧面对两侧木头的压力分别为和.不计凿子的重力及摩擦力，下列说法正确的是(  )", "options": ["F1=F2", "夹角越小，力越大", "F2=FsinΘ", "夹角越大，凿子越容易凿入木头"], "answer": [1], "multi": false, "explain": "", "image": "images/4c1b89871ba622ec.webp"}, {"q": "某质点沿x轴运动的位移—时间图像如图所示，时间内是倾斜直线，时间内是抛物线的一部分，在时间内，下列说法正确的是(     )", "options": ["t1时刻质点的速度等于零", "t2时刻质点的加速度发生突变", "t3时刻质点的速度最大", "t3——t5时间内质点做曲线运动"], "answer": [1], "multi": false, "explain": "", "image": "images/ffb9d104e2cbef7f.webp"}, {"q": "如图所示，某同学将一篮球放在光滑的斜坡上用光滑的竖直挡板挡住来探究三力静态平衡和动态平衡.她先挡住篮球让它处于静止状态，然后缓慢地把挡板绕其与坡面的接触轴沿逆时针方向转一个较小角度(小于斜坡的倾角).已知篮球的重力为G，斜坡的倾角为θ，下列说法正确的是(  )", "options": ["篮球处于静止状态时，挡板对篮球的弹力大小为Gsinθ", "篮球处于静止状态时，斜坡对篮球的弹力大小为Gcosθ", "在缓慢转动挡板的过程中，挡板对篮球的弹力逐渐减小", "在缓慢转动挡板的过程中，斜坡对篮球的弹力逐渐增大"], "answer": [2], "multi": false, "explain": "", "image": "images/a419b0f34c8805b8.webp"}, {"q": "如图，水平向右的恒力F作用在物块B上，使得质量均为1kg的物块A.B一起向右做匀速直线运动，已知A.B间，B与地面间的动摩擦因数均为0.2，取.则(  )", "options": ["A受到水平向右的摩擦力", "B共受到5个力", "作用在B上的恒力F大小为2N", "地面对B的摩擦力水平向左，大小为4N"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/e66608b626e6d7eb.webp"}, {"q": "如图所示，A.B两球质量均为m，固定在轻弹簧的两端，分别用细绳悬于O点，其中球A处在光滑竖直墙面和光滑水平墙面的交界处，已知两球均处于平衡状态，OAB恰好构成一个正三角形，则下列说法正确的是(重力加速度为g)", "options": ["球A可能受到四个力的作用", "弹簧对球A的弹力大于对球B的弹力", "绳OB对球B的拉力大小一定等于mg", "绳OA对球A的拉力大小等于或小于1.5mg"], "answer": [0, 2, 3], "multi": true, "explain": "", "image": "images/aca27d18407b5b90.webp"}, {"q": "关于速度.速度变化量.加速度，下列说法正确的是", "options": ["加速度为正，物体的速度一定增大", "加速度增大，物体的速度一定增大", "速度变化量越大，物体的速度越大", "速度变化越快，物体的加速度越大"], "answer": [3], "multi": false, "explain": "", "image": null}, {"q": "北京时间2025年04月24 日17时17分神舟二十号载人飞船成功发射.神舟二十号载人飞船入轨后，采用自主快速交会对接模式，约6.5小时后对接于天和核心舱径向端口，形成三船三舱组合体.运行在离地面400 km高度的轨道上，速度大小约为7.78km/s，下列说法正确的是", "options": ["“17时17分”是时间", "“6.5 小时”是时刻", "为了能精确完成对接，不能将载人飞船看成质点", "组合体绕地球一周，平均速度约为7.78 km/s"], "answer": [2], "multi": false, "explain": "", "image": "images/e7f872d8f5064b8a.webp"}, {"q": "一辆汽车正在平直的路面上以大小为32m/s的速度匀速行驶，某时刻发现前方有险情立即刹车，设刹车过程为匀减速运动，刹车的加速度大小为8，以汽车行驶的方向为正方向，则刹车后5s 内汽车的平均速度为", "options": ["12 m/s", "-12 m/s", "12.8m/s", "-12.8m/s"], "answer": [2], "multi": false, "explain": "", "image": null}, {"q": "某动车进站前以速度v匀速直线行驶，A是站台外电线杆，B是站台内电线杆，动车车头通过电线杆A 时开始刹车，前三节车厢通过电线杆B 用时为t，动车停下时刚好有四节车厢通过电线杆B，每节车厢的长度均为L，设动车刹车过程为匀减速运动，则下列判断正确的是", "options": ["第四节车厢通过电线杆B 所用的时间小于t", "动车刹车的加速度大小为2L/t*t", "第一节车厢通过电线杆 B 所用的时间为(√3-√2)/t", "A.B两电线杆间的距离为v*v*t*t/4L-4L"], "answer": [1, 3], "multi": true, "explain": "", "image": "images/46f52fbc6c3e22a5.webp"}];
 const LEVEL_META = [{"name": "第一关", "title": "基础训练", "desc": "运动与力 · 20只僵尸"}, {"name": "第二关", "title": "进阶挑战", "desc": "相互作用 · 全题型"}, {"name": "第三关", "title": "综合冲刺", "desc": "力的平衡 · 高难度题库"}, {"name": "第四关", "title": "冲刺提升", "desc": "运动图像 · 综合应用"}];
 const LEVEL_COUNT = 4;
 const ALL_LEVEL_QUESTIONS = [QUESTIONS_L1,QUESTIONS_L2,QUESTIONS_L3,QUESTIONS_L4];
@@ -1126,16 +1138,32 @@ function openPKMenu() { showScreen('pkScreen'); leaveRoomView(); refreshPointsUI
 
 /* ================= 身份：真实姓名 + 昵称 ================= */
 let identity = LS.get('pvz_identity', null);
-function login() {
+async function login() {
   const real = document.getElementById('inRealName').value.trim();
   const nick = document.getElementById('inNickname').value.trim();
   const cls = document.getElementById('inClass').value.trim() || '未填写';
   if (!real) { toast('请填写真实姓名', 'warn'); return; }
   if (!nick) { toast('请填写昵称', 'warn'); return; }
+  // 服务端唯一性校验：昵称/真名不能与已有账号重复，一台设备只绑一个身份
+  if (sb) {
+    try {
+      const { data, error } = await sb.rpc('save_identity', {
+        p_device: getDeviceKey(), p_nick: nick, p_real: real, p_class: cls
+      });
+      if (error) throw error;
+      if (data && data.ok === false) {
+        toast(data.msg || '该昵称或真实姓名已被使用，请更换', 'warn');
+        return;
+      }
+    } catch (e) {
+      // SQL 未部署：降级为本地写入，保证离线/未部署时仍可进入
+      console.warn('身份云端校验失败，降级为本地身份', e);
+    }
+  }
   identity = { realName: real, nickname: nick, className: cls };
   LS.set('pvz_identity', identity);
   document.getElementById('uiName').textContent = '👤 ' + nick;
-  if (researchAllowed()) { saveIdentityToCloud(); refreshPoints(); syncChestsFromCloud(); }
+  if (researchAllowed()) { refreshPoints(); syncChestsFromCloud(); }
   else { myPoints = Number(LS.get('pvz_points', 0)) || 0; updatePointsUI(); }
   showScreen('levelScreen');
   toast('欢迎回来，' + nick + '！');
@@ -1755,8 +1783,17 @@ function tick(ts) {
   for (let r = 0; r < 5; r++) {
     const m = state.mowers[r];
     const breached = state.zombies.find(z => z.row === r && z.x <= 1.5);
-    if (breached && !m.active && !m.used) { m.active = true; m.used = true; document.querySelectorAll('.mower-slot')[r].classList.add('empty'); }
-    else if (breached && m.used && !m.active) { state.hp -= 20; breached.hp = 0; }
+    if (breached && !m.active && !m.used) { m.active = true; m.used = true; document.querySelectorAll('.mower-slot')[r].classList.add('empty');
+      if (state.mode === 'pk') pkAnnounceLocal('🚜 第 ' + (r + 1) + ' 行小推车启动，清场！');
+    }
+    else if (breached && m.used && !m.active) {
+      if (state.mode === 'pk') {
+        // PK 无血量：推车已用完，僵尸再次走到草坪末端 → 僵尸方胜
+        state.pkBreach = true;
+      } else {
+        state.hp -= 20; breached.hp = 0;
+      }
+    }
     if (m.active) {
       m.x += dt * 90;
       state.zombies = state.zombies.filter(z => {
@@ -1953,6 +1990,13 @@ function gainZombie() {
     window.__pkGuestHand = window.__pkGuestHand || [];
     window.__pkGuestHand.push(buffed);
     renderPKGuestHand(); showReward(buffed, 'zombie');
+    // 保存僵尸手牌到房间快照：暂离重连后卡牌仍在卡槽
+    if (sb && state.room) {
+      try { sb.rpc('pk_save_snapshot', { p_code: state.room, p_device: getDeviceKey(),
+        p_snapshot: { guestHand: window.__pkGuestHand.map(d => Object.assign({}, d)), qUsed: state.qUsed } }).catch(() => {}); } catch (e) {}
+    }
+    // 房间内通报：僵尸方答对并获得卡牌（双方可见）
+    pkAnnounce('🧟 僵尸方答对题目，获得 1 张僵尸卡' + (state.speedPenalty > 0 ? '（移动加成生效）' : ''));
   }
 }
 
@@ -2894,7 +2938,7 @@ const ITEM_DEFS = [
   { key: 'naiwa_pet', icon: '🐸', name: '奶娃宠物卡', price: 50, desc: '使用此卡后将召唤奶娃在屏幕旁陪伴你10分钟，十分钟过后奶娃将消失。' },
   { key: 'naiwa_battle', icon: '🐸', name: '奶娃作战卡', price: 50, desc: '使用此卡后将召唤奶娃上场随机攻击三个僵尸，僵尸打死后奶娃消失。' }
 ];
-function openDex(kind) {
+async function openDex(kind) {
   showScreen('game');
   document.getElementById('dexModal').classList.add('active');
   document.getElementById('dexTabPlant').className = kind === 'plant' ? 'btn small' : 'btn gray small';
@@ -2908,6 +2952,8 @@ function openDex(kind) {
       <div class="nm">${escapeHTML(d.name)}</div><div class="tp">${d.price > 0 ? '🎁 ' + d.price + ' 积分兑换' : '道具 · 老师发放'}</div></div>`).join('');
     return;
   }
+  // 先从云端刷新已批准角色：教师撤销后本地卡池/图鉴会同步移除
+  if (sb) { try { await syncApprovedChars(); } catch (e) {} }
   const locals = LS.get(kind === 'plant' ? 'pvz_local_plants' : 'pvz_local_zombies', []);
   const shared = LS.get(kind === 'plant' ? 'pvz_shared_plants' : 'pvz_shared_zombies', []);
   const defs = (kind === 'plant' ? Object.values(PLANT_DEFS) : Object.values(ZOMBIE_DEFS)).concat(locals, shared);
@@ -3013,6 +3059,11 @@ function pkPhaseTick() {
 function pkApplySnapshot(snap) {
   if (!snap) return;
   state.hp = (typeof snap.hp === 'number') ? snap.hp : state.hp;
+  state.pkBreach = !!snap.pkBreach;
+  if (Array.isArray(snap.mowers) && snap.mowers.length === 5) {
+    state.mowers = snap.mowers.map(m => ({ used: !!m.used, active: false, x: -6 }));
+    document.querySelectorAll('.mower-slot').forEach((el, i) => el.classList.toggle('empty', !!state.mowers[i].used));
+  }
   state.kills = snap.kills || 0; state.placed = snap.placed || 0;
   state.qUsed = snap.qUsed || { host: 0, guest: 0 };
   state.asked = new Set(snap.asked || []);
@@ -3254,6 +3305,33 @@ function pkLeaveToMenu() {
   backToLevels();   // 真正回到初始界面，而非停留在PK大厅
   refreshPointsUI();
 }
+// 收到对手通报：仅本地显示，不再回广播
+function pkAnnounceLocal(text) {
+  const tip = document.getElementById('pkPhaseTip');
+  if (tip) {
+    tip.textContent = '📢 ' + text;
+    tip.style.color = '#ffb74d';
+    clearTimeout(state._announceTimer);
+    state._announceTimer = setTimeout(() => { if (typeof pkPhaseTick === 'function') pkPhaseTick(); }, 3500);
+  }
+  toast(text);
+}
+// 房间内通报：僵尸方答对/加成等事件，双方均可见
+function pkAnnounce(text) {
+  const tip = document.getElementById('pkPhaseTip');
+  if (tip) {
+    const old = tip.textContent;
+    tip.textContent = '📢 ' + text;
+    tip.style.color = '#ffb74d';
+    clearTimeout(state._announceTimer);
+    state._announceTimer = setTimeout(() => { if (typeof pkPhaseTick === 'function') pkPhaseTick(); else tip.textContent = old; }, 3500);
+  }
+  toast(text);
+  // 广播给对手，使其房间内也能看到
+  if (state.channel) {
+    try { state.channel.send({ type: 'broadcast', event: 'notice', payload: { text } }); } catch (e) {}
+  }
+}
 function pkSubscribe() {
   if (!sb || !state.room) return;
   if (state.channel) { try { state.channel.unsubscribe(); } catch (e) {} }
@@ -3270,6 +3348,9 @@ function pkSubscribe() {
   state.channel.on('broadcast', { event: 'qused' }, ({ payload }) => {
     if (state.role === 'host') state.qUsed.guest = payload.n || 0;
   });
+  state.channel.on('broadcast', { event: 'notice' }, ({ payload }) => {
+    pkAnnounceLocal(payload.text);
+  });
   state.channel.on('broadcast', { event: 'result' }, ({ payload }) => {
     if (state.role !== 'guest') return;
     state.pkWinnerDevice = payload.winnerDevice || '';
@@ -3284,6 +3365,7 @@ function pkStart() {
   if (state.running) return;
   state.mode = 'pk'; state.running = true; state.paused = false; state.hp = 100; state.score = 0;
   state.kills = 0; state.placed = 0; state.maxZ = 30; state.speedPenalty = 0; state.asked = new Set();
+  state.pkBreach = false; // PK 无血量：推车用尽后僵尸突破标记
   state.qUsed = { host: 0, guest: 0 }; state.lanePlacements = [[], [], [], [], []]; state.settled = false;
   showScreen('game');
   document.getElementById('singleBar').classList.add('hide');
@@ -3292,6 +3374,7 @@ function pkStart() {
   const wait = document.getElementById('pkWait'); if (wait) wait.style.display = 'none';
   document.getElementById('pkRoom').textContent = '房间 ' + state.room;
   document.getElementById('pkRole').textContent = state.role === 'host' ? '🌻 我方：植物方' : '🧟 我方：僵尸方';
+  const pkHp = document.getElementById('pk-hp'); if (pkHp) pkHp.textContent = '🚜推车 5/5';
   const autoBtn = document.getElementById('autoAtkBtn');
   if (autoBtn) autoBtn.style.display = state.role === 'guest' ? '' : 'none';
   buildLawn();
@@ -3301,22 +3384,30 @@ function pkStart() {
     state.bcastTimer = setInterval(broadcastPK, 120);
     state.pkWatch = setInterval(() => {
       if (!state.running || state.mode !== 'pk' || state.role !== 'host') return;
-      if (state.hp <= 0) pkGameOver('guest');
+      if (state.pkBreach) pkGameOver('guest');
       // 僵尸方 30 轮答题结束后，场上僵尸全部被消灭则植物方获胜
       else if ((state.qUsed.guest >= 30 || state.placed >= 30) && state.zombies.length === 0) pkGameOver('host');
     }, 300);
   } else {
     const z0 = Object.assign({}, ZOMBIE_DEFS.normal, { hp: Math.round(ZOMBIE_DEFS.normal.hp * 1.2), speed: +(ZOMBIE_DEFS.normal.speed * 1.1).toFixed(3) });
     window.__pkGuestHand = [Object.assign({}, z0), Object.assign({}, z0)];
+    // 暂离重连：用客人快照恢复僵尸手牌（卡牌仍在卡槽）
+    const gs = (state.roomCache || {}).guest_snapshot;
+    if (gs && Array.isArray(gs.guestHand) && gs.guestHand.length) {
+      window.__pkGuestHand = gs.guestHand.map(d => Object.assign({}, d));
+      if (gs.qUsed) state.qUsed = gs.qUsed;
+      toast('已恢复上次答题积累的 ' + gs.guestHand.length + ' 张僵尸卡');
+    }
     lawn.onclick = guestLawnClick; renderPKGuestHand();
   }
   // 统一计时基准：服务端 battle_start（UTC epoch ms），无则用本地时间
   const rc = state.roomCache || {};
   state.pkBattleStart = rc.battle_start ? Date.parse(rc.battle_start) : Date.now();
   if (!state.pkBattleStart || isNaN(state.pkBattleStart)) state.pkBattleStart = Date.now();
-  // 暂离重连：用房间快照覆盖初始战局
-  if (rc.snapshot) {
-    try { pkApplySnapshot(rc.snapshot); } catch (e) { console.warn('恢复战局快照失败', e); }
+  // 暂离重连：用房主快照覆盖初始战局（优先新字段 host_snapshot，兼容旧 snapshot）
+  const hostSnap = rc.host_snapshot || rc.snapshot;
+  if (hostSnap) {
+    try { pkApplySnapshot(hostSnap); } catch (e) { console.warn('恢复战局快照失败', e); }
   }
   // 阶段提示计时器（500ms 刷新倒计时）
   if (state.pkPhaseTimer) clearInterval(state.pkPhaseTimer);
@@ -3331,14 +3422,17 @@ function broadcastPK() {
     plants: state.plants.map(p => ({ key: p.def.key, name: p.def.name, base64: p.def.base64, cfg: p.def.cfg, row: p.row, col: p.col, x: p.x, leftPct: p.leftPct, hp: p.hp, maxhp: p.maxhp })),
     zombies: state.zombies.map(z => ({ key: z.def.key, name: z.def.name, base64: z.def.base64, cfg: z.def.cfg, row: z.row, x: z.x, hp: z.hp, maxhp: z.maxhp })),
     bullets: state.bullets.map(b => ({ row: b.row, x: b.x, slow: b.slow })),
-    hp: state.hp, kills: state.kills, placed: state.placed, maxZ: state.maxZ, qUsed: state.qUsed
+    hp: state.hp, kills: state.kills, placed: state.placed, maxZ: state.maxZ, qUsed: state.qUsed,
+    mowers: (state.mowers || []).map(m => ({ used: !!m.used })), pkBreach: state.pkBreach
   } });
   // 每约 3 秒（25 次广播）把战局摘要存入房间，供暂离重连恢复
   state.snapAcc = (state.snapAcc || 0) + 1;
   if (state.snapAcc >= 25 && sb && state.room) {
     state.snapAcc = 0;
     const snap = {
-      hp: state.hp, kills: state.kills, placed: state.placed,
+      hp: state.hp, pkBreach: state.pkBreach,
+      mowers: (state.mowers || []).map(m => ({ used: !!m.used })),
+      kills: state.kills, placed: state.placed,
       qUsed: state.qUsed, asked: Array.from(state.asked || []),
       hostHand: state.hand.map(d => Object.assign({}, d)),
       plants: state.plants.map(p => ({ key: p.def.key, name: p.def.name, base64: p.def.base64, cfg: p.def.cfg, row: p.row, col: p.col, x: p.x, leftPct: p.leftPct, hp: p.hp, maxhp: p.maxhp })),
@@ -3367,7 +3461,7 @@ function renderPKSnapshot(s) {
     el.textContent = b.slow ? '❄️' : '🟢';
     el.style.top = (b.row * 20 + 7) + '%'; el.style.left = (b.x - 7) + '%'; lawn.appendChild(el);
   });
-  document.getElementById('pk-hp') && (document.getElementById('pk-hp').textContent = '植物方HP ' + Math.max(0, s.hp));
+  document.getElementById('pk-hp') && (document.getElementById('pk-hp').textContent = '🚜推车 ' + (s.mowers || []).filter(m => !m.used).length + '/5' + (s.pkBreach ? ' · 已突破' : ''));
 }
 // 僵尸方自主选择进攻路线；同一路 5 秒内最多放 3 只
 function placeZombieAtRow(row) {
@@ -3679,11 +3773,14 @@ function renderLedgerTable() {
   (ALL_LEDGER || []).filter(x => x.device_key === dev).forEach(x => {
     const reason = String(x.source || '积分奖励');
     let icon = '➕';
-    if (/通关第/.test(reason)) icon = '🌱';
-    else if (/答对/.test(reason)) icon = '✏️';
-    else if (/探案/.test(reason)) icon = '🕵️';
+    if (/通关第|level/i.test(reason)) icon = '🌱';
+    else if (/答对|question/i.test(reason)) icon = '✏️';
+    else if (/探案/i.test(reason)) icon = '🕵️';
     else if (/pk_win|PK获胜/i.test(reason)) icon = '🏆';
+    else if (/押注|stake/i.test(reason)) icon = '🎲';
     else if (/pk_refund|退款/i.test(reason)) icon = '↩️';
+    else if (/教师发放/i.test(reason)) icon = '💰';
+    else if (/兑换/i.test(reason)) icon = '🛒';
     else if (/改名|nickname/i.test(reason)) icon = '🏷️';
     rows.push({ t: x.created_at, src: icon + ' ' + (reason.replace('pk_win', 'PK获胜').replace('pk_refund', 'PK退款')), amt: Number(x.amount) || 0, note: '' });
   });
@@ -3692,6 +3789,36 @@ function renderLedgerTable() {
   rows.sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')));
   body.innerHTML = rows.length ? rows.map(r => `<tr><td>${escapeHTML(String(r.t || '').slice(0, 16).replace('T', ' '))}</td><td>${r.src}</td><td style="color:${r.amt >= 0 ? '#2e7d32' : '#c62828'};font-weight:800">${r.amt >= 0 ? '+' : ''}${r.amt}</td><td>${escapeHTML(r.note)}</td></tr>`).join('')
     : '<tr><td colspan="4" style="text-align:center;color:#999">没有可追溯的积分来源记录</td></tr>';
+}
+/* ===== 账号管理：全部账号 + 注销 ===== */
+function renderAccounts() {
+  const body = document.getElementById('accountBody'); if (!body) return;
+  const kw = (document.getElementById('accountSearch') && document.getElementById('accountSearch').value || '').trim().toLowerCase();
+  const ptsMap = {}; (ALL_POINTS || []).forEach(p => { if (p.device_key) ptsMap[p.device_key] = p.points; });
+  const list = (ALL_STUDENTS || []).filter(s =>
+    !kw || ((s.real_name || '') + (s.nickname || '') + (s.class_name || '')).toLowerCase().indexOf(kw) >= 0
+  ).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+  body.innerHTML = list.map(s => `<tr>
+    <td><b>${escapeHTML(s.real_name || '—')}</b></td>
+    <td>${escapeHTML(s.nickname || '—')}</td>
+    <td>${escapeHTML(s.class_name || '—')}</td>
+    <td class="mono" style="font-family:monospace">${escapeHTML(String(s.device_key || '').slice(-8))}</td>
+    <td>${ptsMap[s.device_key] == null ? '—' : ptsMap[s.device_key]}</td>
+    <td><button class="btn pink small" onclick="deleteAccount('${escapeHTML(s.device_key)}','${escapeHTML(s.real_name || s.nickname || '该账号')}')">🗑 注销</button></td>
+  </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:#999">暂无账号数据</td></tr>';
+  const st = document.getElementById('accountStats');
+  if (st) st.textContent = '共 ' + (ALL_STUDENTS || []).length + ' 个已注册账号 · 当前显示 ' + list.length + ' 个';
+}
+async function deleteAccount(device, label) {
+  if (!sb) { toast('需要云端连接', 'warn'); return; }
+  if (!confirm('⚠️ 确认注销「' + label + '」吗？\n这将永久删除该账号的身份、积分、所有答题与通关记录，且不可恢复！')) return;
+  if (!confirm('再次确认：真的要注销「' + label + '」？此操作不可撤销。')) return;
+  try {
+    const { data, error } = await sb.rpc('delete_student_account', { p_device: device });
+    if (error) throw error;
+    toast('账号已注销（' + label + '）');
+    loadTeacherData();
+  } catch (e) { toast('注销失败：' + (e.message || e), 'warn'); }
 }
 /* ===== 探案实验室管理：每关通关学生名单（按设备去重，云端 detective_clears） ===== */
 function renderDetectiveManage() {
@@ -3832,7 +3959,7 @@ async function loadTeacherData() {
     document.getElementById('filterTag').innerHTML = '<option value="all">全部</option>' + tags.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     renderWrongTable(); renderRateTable(); renderStudentList(); renderFeedback(); renderAudit(); renderChestPanel(); renderConsentTable();
     renderGrantSelect(); renderGrantTable(); renderNoticeList();
-    renderLedgerSelect(); renderDetectiveManage(); renderCharFeedback(); renderRedemptions(); renderLevelProgress();
+    renderLedgerSelect(); renderDetectiveManage(); renderCharFeedback(); renderRedemptions(); renderLevelProgress(); renderAccounts();
     if (failed.length) toast('教师端已加载（' + (16 - failed.length) + '/16 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
     else toast('教师端数据已加载');
   } catch (e) { console.warn(e); toast('数据加载失败：' + e.message, 'danger'); }
@@ -4038,9 +4165,11 @@ function renderAudit() {
     `<div class="stu-card" style="width:300px"><div>${s.base64 ? '<img src="' + s.base64 + '" style="width:64px;height:64px;border-radius:8px;vertical-align:middle;margin-right:8px">' : '<span style="font-size:32px">🖼️</span>'}
     <b>${escapeHTML(s.name || '未命名')}</b></div><div class="stu-sub">${s.approved ? '✅ 已通过' : '⏳ 待审核'}${s.gen_mode ? ' · ' + (s.gen_mode === 'blend' ? '素材融合' : '去背景') : ''}</div>
     ${s.orig_photos && s.orig_photos.length ? `<div style="margin:6px 0;display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span style="font-size:11px;color:#888">原图:</span>${(Array.isArray(s.orig_photos) ? s.orig_photos : []).map(p => '<img src="' + escapeHTML(String(p)) + '" style="width:34px;height:34px;object-fit:cover;border-radius:5px;border:1px solid #ddd" title="学生上传原图">').join('')}</div>` : ''}
-    ${s.approved ? '' : `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
-      <button class="btn blue small" onclick="openAuditEdit(${ALL_SHARED.indexOf(s)})">✏️ 修改形象</button>
-      <button class="btn small" onclick="approveShared('${escapeHTML(s.key || s.id)}')">✅ 审核同意并下发</button></div>`}</div>`).join('')
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+      ${s.approved ? '' : `<button class="btn blue small" onclick="openAuditEdit(${ALL_SHARED.indexOf(s)})">✏️ 修改形象</button>
+      <button class="btn small" onclick="approveShared('${escapeHTML(s.key || s.id)}')">✅ 审核同意并下发</button>`}
+      ${s.approved ? `<button class="btn pink small" onclick="revokeShared('${escapeHTML(s.key || s.id)}')">⛔ 撤销下发</button>` : ''}
+      </div></div>`).join('')
     || '<div style="color:#999">暂无共享角色</div>';
 }
 /* 学生端：拉取审核通过的共享角色，加入图鉴与答题抽卡池 */
@@ -4124,6 +4253,21 @@ const CHEST_NAMES = {
   shared_plant: '💎 共享植物宝箱', shared_zombie: '💎 共享僵尸宝箱', rename: '🏷️ 改名卡',
   naiwa_pet: '🐸 奶娃宠物卡', naiwa_battle: '🐸 奶娃作战卡'
 };
+
+// 教师撤销下发：设为未通过 → 学生端重同步后从卡池与图鉴中移除
+async function revokeShared(k) {
+  if (!sb) { toast('需要云端连接', 'warn'); return; }
+  if (!confirm('确定撤销该角色的下发吗？撤销后将从全班同学的卡池和图鉴中消失。')) return;
+  try {
+    const u = sb.from('shared_chars').update({ approved: false });
+    if (/^\d+$/.test(String(k))) u.eq('id', Number(k)); else u.eq('key', k);
+    const { error } = await u;
+    if (error) throw error;
+    toast('已撤销下发，角色将从卡池与图鉴中移除');
+    loadTeacherData();
+  } catch (e) { toast('撤销失败：' + (e.message || e), 'warn'); }
+}
+
 function renderChestPanel() {
   // 学生下拉：优先 students 表；同时并入只有错题记录的学生（按设备/昵称去重）
   const map = new Map();
