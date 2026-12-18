@@ -317,6 +317,12 @@ body.detective-fs .detective-fs-bar{display:block}
 #svOverlay .sv-cd{font-size:72px;font-weight:900;color:var(--gold);line-height:1;text-shadow:0 6px 18px rgba(0,0,0,.6)}
 #svOverlay .sv-cd-tip{font-size:15px;color:#ffe0a0;margin-top:10px;font-weight:800}
 .sv-quiz-quote{color:#5d4b38;font-size:15px;font-weight:800;line-height:1.7;margin-bottom:12px}
+.sv-map-wrap{position:relative;border:3px solid #263238;border-radius:14px;overflow:hidden;margin:10px 0;background:#1a1a2e;box-shadow:0 0 40px rgba(0,0,0,.5)}
+.sv-bag-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:rgba(255,255,255,.08);border:2px solid rgba(255,213,79,.4);border-radius:14px;padding:8px;margin:10px 0;min-height:44px}
+.sv-bag-label{color:#ffd54f;font-weight:900;font-size:13px;margin-right:4px}
+.sv-bag-item{background:rgba(255,255,255,.12);border:2px solid #888;border-radius:10px;padding:6px 10px;color:#fff;font-weight:800;font-size:12px;cursor:pointer;transition:.15s}
+.sv-bag-item:hover{transform:translateY(-2px)}
+.sv-bag-item.sel{box-shadow:0 0 0 3px #ffd54f,0 0 16px rgba(255,213,79,.6);background:rgba(255,213,79,.22)}
 
 </style>
 </head>
@@ -587,7 +593,7 @@ body.detective-fs .detective-fs-bar{display:block}
       <div id="svConfigBox"></div>
       <button class="btn pink" id="svReserveBtn" onclick="svReserve()">📝 预约进入（领取凭证）</button>
       <div id="svCredentialBox"></div>
-      <div class="tip">玩法：教师限时开启并发布（开启时间/共几晚/存活奖励）。预约领凭证 → 到点凭券入场 → 5 分钟商场（用闯关积分买道具）→ 白天走廊掉盲盒 → 10 秒进房关门倒计时 → 夜晚鬼敲门。答题得升级卡升级道具，答错立刻激怒一只鬼直冲你的房门。成功存活全部夜晚即可获得奖励积分。</div>
+      <div class="tip">玩法（全程按教师端统一时间轴，所有玩家一致）：预约领凭证（写明开场/各阶段时刻/晚数/奖励，本场结束即作废）→ 到点凭券入场 → <b>商场</b>用闯关积分买道具 → <b>白天</b>用 WASD 操纵角色在走廊<b>抢夺盲盒</b>（人数×1.5，先碰先得），再走进房间关好门布置 → <b>夜晚</b>鬼敲门（首晚2只、血50、攻5，逐晚数量/血量/攻击翻倍；血低于10%会逃回出生地回满血再来；碰人即死）。房间木门初始耐久50，升级卡每级+50。答题得升级卡升级道具/木门，答错激怒一只鬼。炮台/蛤蟆/屠龙刀/冰箱/维修台等道具守住房间，存活全部夜晚得奖励积分。</div>
       <button class="btn gray small" style="margin-top:10px" onclick="showScreen('levelScreen')">返回主界面</button>
     </div>
     <div id="svArena" style="display:none">
@@ -595,30 +601,24 @@ body.detective-fs .detective-fs-bar{display:block}
       <div id="svShopSec">
         <div class="sv-ctrl"><b id="svShopTimer" style="color:#ffd54f"></b></div>
         <div class="sv-shop-grid" id="svShopGrid"></div>
-        <div class="sv-ctrl"><button class="btn orange" onclick="svEndShop()">结束购物，进入白天 ▶</button></div>
+        <div class="sv-ctrl"><button class="btn orange" onclick="svEndShop()">结束购物，进入地图 ▶</button></div>
       </div>
-      <div id="svCorridorWrap" style="display:none;position:relative">
-        <div class="sv-corridor">
-          <div class="sv-rooms" id="svRooms"></div>
-          <div class="sv-box-area" id="svBoxArea"></div>
-          <div class="sv-ghost-layer" id="svGhostLayer"></div>
+      <div id="svMapSec" style="display:none">
+        <div class="sv-ctrl"><b id="svDayTimer" style="color:#ffd54f"></b></div>
+        <div class="tip" id="svMapTip" style="color:#e65100;text-align:center"></div>
+        <div class="sv-map-wrap">
+          <canvas id="svMapCanvas" width="1200" height="680" style="width:100%;height:auto;display:block;border-radius:12px"></canvas>
+          <div id="svOverlay" style="display:none"><div class="sv-cd" id="svCountdownNum">10</div><div class="sv-cd-tip">快进入房间并关好房门！否则倒计时结束将被鬼击杀</div></div>
         </div>
-        <div id="svOverlay" style="display:none"><div class="sv-cd" id="svCountdownNum">10</div><div class="sv-cd-tip">快进入房间并关好房门！否则倒计时结束将被鬼击杀</div></div>
-      </div>
-      <div id="svDaySec" style="display:none">
-        <div class="tip" id="svBoxTip" style="color:#e65100"></div>
-        <div style="color:#fff;font-size:13px;font-weight:800;margin:8px 0">我的布置（点击花费 1 张升级卡升级）：<div id="svMyRoomItems"></div></div>
+        <div id="svBagBar" class="sv-bag-bar"></div>
+        <div class="tip" id="svPlaceHint" style="color:#ffd54f;text-align:center;min-height:18px"></div>
         <div class="sv-ctrl">
-          <button class="btn orange" onclick="svOpenQuiz()">📝 答题得升级卡</button>
-          <button class="btn pink" onclick="svStartCountdown()">🌙 准备完毕，进入夜晚</button>
+          <button class="btn orange small" onclick="svOpenQuiz()">📝 答题得升级卡</button>
+          <button class="btn blue small" id="svEnterRoomBtn" onclick="svEnterRoom(svNearDoor())">🚪 进入面前的房间</button>
+          <button class="btn gray small" onclick="svExitRoom()">↩ 离开房间</button>
+          <button class="btn pink small" onclick="svStartCountdown()">🌙 准备完毕，进入夜晚</button>
         </div>
-      </div>
-      <div id="svNightSec" style="display:none">
         <div class="tip" id="svNightTip" style="color:#ffab91"></div>
-        <div style="color:#fff;font-size:13px;font-weight:800;margin:8px 0">我的布置（点击花费 1 张升级卡升级）：<div id="svMyRoomItems2"></div></div>
-        <div class="sv-ctrl">
-          <button class="btn orange" onclick="svOpenQuiz()">📝 答题得升级卡</button>
-        </div>
       </div>
     </div>
     <div id="svResult" style="display:none">
@@ -1065,11 +1065,11 @@ body.detective-fs .detective-fs-bar{display:block}
 
 
   <div class="panel" id="panel-survival">
-    <div class="tip" style="color:#546e7a;margin-bottom:12px">限时开启生存模式：设置「开启时间 / 共几天晚上 / 成功存活奖励积分」并发布。学生端预约后生成凭证，到点凭券入场；凭证上写明开启时间、晚数与奖励。发布新场次会生成新的凭证序列，历史预约与结果保留。</div>
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">限时开启生存模式：设置「开始时间 / 共几晚 / 商场时长 / 白天时长 / 夜晚时长 / 存活奖励」并发布。游戏按<b>教师端电脑时间</b>走统一时间轴——例如 13:00 开始：13:00–13:05 商场、13:05–13:07 白天、13:07–13:12 夜晚……所有玩家时间完全一致。凭证写明开场与各阶段时刻，<b>本场结束后自动过期作废</b>；重新发布会作废旧凭证。</div>
     <div class="stu-card" style="max-width:820px">
       <div id="svCfgInfo" style="margin-bottom:12px"></div>
       <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px">
-        <label style="font-weight:700;font-size:13px">开启时间
+        <label style="font-weight:700;font-size:13px">开始时间（教师电脑时间）
           <input id="svStartAt" type="datetime-local" style="width:100%;margin-top:6px">
         </label>
         <label style="font-weight:700;font-size:13px">共几天晚上
@@ -1077,6 +1077,17 @@ body.detective-fs .detective-fs-bar{display:block}
         </label>
         <label style="font-weight:700;font-size:13px">存活奖励积分
           <input id="svReward" type="number" min="0" max="100000" value="50" style="width:100%;margin-top:6px">
+        </label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:12px">
+        <label style="font-weight:700;font-size:13px">商场时长（分钟）
+          <input id="svShopMin" type="number" min="1" max="60" value="5" style="width:100%;margin-top:6px">
+        </label>
+        <label style="font-weight:700;font-size:13px">白天时长（分钟）
+          <input id="svDayMin" type="number" min="1" max="60" value="3" style="width:100%;margin-top:6px">
+        </label>
+        <label style="font-weight:700;font-size:13px">夜晚时长（分钟）
+          <input id="svNightMin" type="number" min="1" max="60" value="5" style="width:100%;margin-top:6px">
         </label>
       </div>
       <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
@@ -1093,7 +1104,7 @@ body.detective-fs .detective-fs-bar{display:block}
       <div style="margin-top:10px"><button class="btn green" onclick="svTeacherCheckin()">✅ 核销凭证</button></div>
     </div>
     <h3 style="margin:20px 0 10px">📋 预约 / 存活名单</h3>
-    <div class="scroll-x"><table class="data-table"><thead><tr><th>预约时间</th><th>真实姓名</th><th>昵称</th><th>凭证号</th><th>核销</th><th>入场</th><th>结果</th><th>存活晚数</th></tr></thead><tbody id="svRosterBody"></tbody></table></div>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>预约时间</th><th>真实姓名</th><th>昵称</th><th>凭证号</th><th>核销</th><th>入场</th><th>结果</th><th>存活晚数</th><th>过期时间</th><th>凭证状态</th></tr></thead><tbody id="svRosterBody"></tbody></table></div>
   </div>
 
   <div class="panel" id="panel-accounts">
@@ -4714,30 +4725,56 @@ function downloadReview(i) {
   saveBlob(new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), r.file_name || '错题回顾.docx');
 }
 
-/* ================= 生存模式（猛鬼宿舍玩法） ================= */
-/* 由教师端限时发布：开启时间/晚数/存活奖励；学生预约领凭证，到点凭券入场。
-   入场后 5 分钟商场（用闯关积分购买，服务端权威扣分）→ 白天掉盲盒（数量=参与人数×1.5）
-   → 10 秒入房倒计时 → 夜晚鬼敲门（首晚 2 只，逐晚数量与攻击力翻倍）。
-   睡觉不产金币；答题得升级卡升级已布置道具；答错立刻触发鬼仇恨直冲你的房门。 */
+/* ================= 生存模式（猛鬼宿舍玩法 · v3 绝对时间轴 + 多人 + 全道具） ================= */
+/* 时间：教师端设置 开始时刻 + 商场/白天/夜晚各分钟数 + 晚数；所有玩家按同一绝对时间轴推进。
+   凭证：含过期时间(本场结束)，游戏结束即作废，重开发新场次会作废旧凭证。
+   地图：走廊(多人WASD抢盲盒) + 4个不同格子数房间；每房独立木门(初始50耐久,升级卡每级+50)。
+   鬼：首晚2只/血50/攻5/逐晚数量·血量·攻击翻倍；血<10%逃回出生地回满再来；进房碰人即死。
+   道具(只能积分购买或盲盒获得)：炮台4级(5起每级翻倍)、青蛙/毒蟾蜍(毒母)/大角蟾蜍、
+   屠龙刀(手动20%,升级+25%)、箱神(弹床)、符咒弹射器(30%控3s)、维修台(回门2%/s)、冰箱(减攻速20%)、诱捕(网逃跑鬼2s)。 */
 const SV_ITEMS = [
-  { key: 'bed',       icon: '🛏️', name: '木床',   price: 5,  maxlv: 5, desc: '在房间里睡觉休息（本模式睡觉不产生金币）。' },
-  { key: 'door',      icon: '🚪', name: '防盗门', price: 10, maxlv: 5, desc: '提升房门耐久上限，等级越高越抗敲。' },
-  { key: 'turret',    icon: '🔫', name: '机关枪', price: 20, maxlv: 5, desc: '自动攻击来犯的鬼，等级越高伤害越高。' },
-  { key: 'light',     icon: '💡', name: '探照灯', price: 15, maxlv: 5, desc: '减慢鬼的移动速度，等级越高减速越强。' },
-  { key: 'fridge',    icon: '🧊', name: '冰箱',   price: 25, maxlv: 5, desc: '每晚开始时自动回复房门耐久。' },
-  { key: 'generator', icon: '🔋', name: '发电机', price: 15, maxlv: 5, desc: '提升机关枪射速，等级越高开火越快。' }
+  { key: 'bed',        icon: '🛏️', name: '木床',        price: 5,  color: '#c0392b', sym: '🛏', maxlv: 1, desc: '房间布置（本模式睡觉不产金币）' },
+  { key: 'barrier',    icon: '🛡️', name: '临时屏障',    price: 50, color: '#9b59b6', sym: '🛡', maxlv: 3, desc: '夜晚房门前5秒免疫伤害（升级延长）' },
+  { key: 'speedup',    icon: '⚡', name: '急速靴',      price: 20, color: '#3498db', sym: '⚡', maxlv: 3, desc: '白天角色移动速度翻倍' },
+  { key: 'slowtrap',   icon: '❄️', name: '减速陷阱',    price: 30, color: '#00f2ff', sym: '❄', maxlv: 3, desc: '减缓来犯鬼的移动与攻击' },
+  { key: 'repair',     icon: '🔨', name: '紧急维修',    price: 80, color: '#2ecc71', sym: '🔧', maxlv: 3, desc: '放置瞬间房门耐久回满' },
+  { key: 'turret',     icon: '🧹', name: '扫帚炮台',    price: 40, color: '#e67e22', sym: '🔫', maxlv: 4, line: ['扫帚炮台','铲铲炮台','喷射水枪','高压水枪'], dps: 5, desc: '自动攻击来犯鬼，每秒5伤，每升一级伤害翻倍' },
+  { key: 'frog',       icon: '🐸', name: '青蛙',        price: 35, color: '#27ae60', sym: '🐸', maxlv: 3, desc: '原地远距离吐舌攻击，一次扣鬼2血' },
+  { key: 'toad',       icon: '🐊', name: '有毒蟾蜍',    price: 60, color: '#16a085', sym: '🐊', maxlv: 2, line: ['有毒蟾蜍','毒母'], desc: '带毒攻击一次5伤；进化毒母伤害翻倍，每分钟产1-8只小蟾蜍' },
+  { key: 'hornToad',   icon: '🐲', name: '大角蟾蜍',    price: 70, color: '#8e44ad', sym: '🐲', maxlv: 3, desc: '主动追击猛鬼，攻击一次扣5血' },
+  { key: 'dragon',     icon: '🗡️', name: '屠龙刀',      price: 90, color: '#c0392b', sym: '🗡', maxlv: 2, line: ['屠龙刀','小李屠龙刀'], desc: '手动开启，一刀削鬼20%血，升级伤害+25%（百分比削血）' },
+  { key: 'boxGod',     icon: '📦', name: '箱神',        price: 55, color: '#d35400', sym: '📦', maxlv: 1, desc: '手动把床弹出房间/弹回；人不被鬼碰到就不会死' },
+  { key: 'talisman',   icon: '📜', name: '符咒弹射器',  price: 45, color: '#2980b9', sym: '📜', maxlv: 3, desc: '猛鬼释放技能时，30%概率自动符咒控制其3秒' },
+  { key: 'repairDesk', icon: '⚙️', name: '维修台',      price: 40, color: '#1abc9c', sym: '⚙', maxlv: 3, desc: '每秒恢复房门2%耐久' },
+  { key: 'fridge',     icon: '🧊', name: '冰箱',        price: 35, color: '#00bcd4', sym: '❄', maxlv: 3, desc: '减缓鬼20%攻击速度' },
+  { key: 'trapNet',    icon: '🕸️', name: '诱捕',        price: 30, color: '#607d8b', sym: '🕸', maxlv: 3, desc: '对逃跑中的猛鬼射网，100%网住2秒' }
 ];
-const SV_SHOP_MS = 5 * 60 * 1000;
+const SV_ROOM_DEFS = [
+  { name: 'A', cols: 2, rows: 3, x: 24,  w: 270 },
+  { name: 'B', cols: 3, rows: 3, x: 318, w: 270 },
+  { name: 'C', cols: 2, rows: 2, x: 612, w: 270 },
+  { name: 'D', cols: 4, rows: 2, x: 906, w: 270 }
+];
+const SV_MAP_W = 1200, SV_MAP_H = 680;
+const SV_CORRIDOR = { y0: 20, y1: 170 };
+const SV_ROOM_Y0 = 200, SV_ROOM_Y1 = 660, SV_CELL_Y0 = 232;
+const SV_SHOP_DEFAULT_MIN = 5, SV_DAY_DEFAULT_MIN = 3, SV_NIGHT_DEFAULT_MIN = 5;
 const SV_COUNTDOWN_MS = 10 * 1000;
-const SV_NIGHT_MS = 45 * 1000;
+const SV_GHOST_HP = 50, SV_GHOST_ATK = 5, SV_DOOR_HP = 50;
 let sv = null;
-let SV_CFG = null;      // 教师端当前配置
-let SV_ROSTER = [];     // 教师端预约/结果名单
+let SV_CFG = null;
+let SV_ROSTER = [];
 
 function svDef(key) { return SV_ITEMS.find(x => x.key === key) || null; }
+function svItemName(key, level) { const d = svDef(key); if (!d) return key; return (d.line && d.line[level - 1]) || d.name; }
 function svItemLevel(key) { return (sv && sv.inventory[key]) || 0; }
+function svCfgShopMs() { return Math.max(1, Math.min(60, Number(sv && sv.cfg && sv.cfg.shopMin) || SV_SHOP_DEFAULT_MIN)) * 60000; }
+function svCfgDayMs()  { return Math.max(1, Math.min(60, Number(sv && sv.cfg && sv.cfg.dayMin)  || SV_DAY_DEFAULT_MIN)) * 60000; }
+function svCfgNightMs(){ return Math.max(1, Math.min(60, Number(sv && sv.cfg && sv.cfg.nightMin) || SV_NIGHT_DEFAULT_MIN)) * 60000; }
+function svFmtDur(ms)  { const s = Math.round(ms / 1000); return s >= 60 ? (Math.floor(s / 60) + '分' + (s % 60 ? (s % 60) + '秒' : '')) : (s + '秒'); }
+function svClock(ms)   { const d = new Date(ms), p = n => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()); }
 
-/* ---------- 学生端：大厅 / 凭证 ---------- */
+/* ---------- 学生端大厅 / 凭证 ---------- */
 function svFmtTime(x) {
   if (!x) return '—';
   const d = new Date(x);
@@ -4745,27 +4782,47 @@ function svFmtTime(x) {
   const p = n => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
+function svTimelineText(cfg) {
+  if (!cfg || !cfg.startAt) return '';
+  const parts = [];
+  let t = cfg.startAt;
+  parts.push(svClock(t) + '-' + svClock(t + cfg.shopMin * 60000) + ' 商场');
+  t += cfg.shopMin * 60000;
+  for (let i = 1; i <= cfg.nights; i++) {
+    parts.push(svClock(t) + '-' + svClock(t + cfg.dayMin * 60000) + ' 白天' + i);
+    t += cfg.dayMin * 60000;
+    parts.push(svClock(t) + '-' + svClock(t + cfg.nightMin * 60000) + ' 夜晚' + i);
+    t += cfg.nightMin * 60000;
+  }
+  return parts.join('　');
+}
 function svResetUI() {
-  const lobby = document.getElementById('svLobby');
-  const arena = document.getElementById('svArena');
-  const result = document.getElementById('svResult');
+  const lobby = document.getElementById('svLobby'), arena = document.getElementById('svArena'), result = document.getElementById('svResult');
   if (lobby) lobby.style.display = 'block';
   if (arena) arena.style.display = 'none';
   if (result) result.style.display = 'none';
 }
-function openSurvival() {
-  showScreen('survivalScreen');
-  svResetUI();
-  svLoadMyStatus();
+function openSurvival() { showScreen('survivalScreen'); svResetUI(); svLoadMyStatus(); }
+function svCfgFromServer(c) {
+  if (!c) return null;
+  const startAt = new Date(c.start_at).getTime();
+  const shopMin = Number(c.shop_min) || SV_SHOP_DEFAULT_MIN;
+  const dayMin = Number(c.day_min) || SV_DAY_DEFAULT_MIN;
+  const nightMin = Number(c.night_min) || SV_NIGHT_DEFAULT_MIN;
+  const nights = Math.max(1, Number(c.nights) || 3);
+  return {
+    published: !!c.published, sessionKey: c.session_key, code: c.code,
+    startAt, shopMin, dayMin, nightMin, nights, reward: Number(c.reward) || 0,
+    participants: Math.max(1, Number(c.participants) || 1),
+    durationMin: Number(c.duration_min) || (shopMin + nights * (dayMin + nightMin)),
+    expiresAt: c.expires_at ? new Date(c.expires_at).getTime() : startAt + (shopMin + nights * (dayMin + nightMin)) * 60000,
+    voided: !!c.voided, entered: !!c.entered, checkedIn: !!c.checked_in,
+    survived: c.survived, nightsSurvived: Number(c.nights_survived) || 0
+  };
 }
 async function svLoadMyStatus() {
-  const box = document.getElementById('svConfigBox');
-  const credBox = document.getElementById('svCredentialBox');
-  const reserveBtn = document.getElementById('svReserveBtn');
-  if (!identity) {
-    if (box) box.innerHTML = '<div class="tip" style="color:#ffab91">请先登录后再预约。</div>';
-    return;
-  }
+  const box = document.getElementById('svConfigBox'), credBox = document.getElementById('svCredentialBox'), reserveBtn = document.getElementById('svReserveBtn');
+  if (!identity) { if (box) box.innerHTML = '<div class="tip" style="color:#ffab91">请先登录后再预约。</div>'; return; }
   let cfg = null, mine = null;
   if (sb) {
     try { const r = await sb.rpc('survival_get_config'); cfg = r.data; } catch (e) { console.warn('读取生存配置失败', e); }
@@ -4774,58 +4831,63 @@ async function svLoadMyStatus() {
   const published = !!(cfg && cfg.published);
   if (box) {
     if (!published) {
-      box.innerHTML = '<div class="tip" style="color:#ffe0a0">🏰 老师还没有发布生存模式场次。发布后这里会显示开启时间、晚数与存活奖励。</div>';
+      box.innerHTML = '<div class="tip" style="color:#ffe0a0">🏰 老师还没有发布生存模式场次。发布后这里会显示开启时间、各阶段时刻、晚数与存活奖励。</div>';
     } else {
+      const c = svCfgFromServer(cfg);
       box.innerHTML =
         '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0">' +
           '<div class="sv-stat"><div class="n">' + svFmtTime(cfg.start_at) + '</div><div class="l">开启时间</div></div>' +
           '<div class="sv-stat"><div class="n">' + (cfg.nights || 0) + '</div><div class="l">共几晚</div></div>' +
           '<div class="sv-stat"><div class="n">' + (cfg.reward || 0) + ' 分</div><div class="l">存活奖励</div></div>' +
         '</div>' +
-        '<div class="tip">到点凭预约凭证入场，成功存活全部夜晚即可获得奖励积分。</div>';
+        '<div class="tip" style="line-height:1.9">统一时间轴（按教师端时间，全员一致）：<br>' + svTimelineText(c) + '<br>过期时间：<b>' + svFmtTime(c.expiresAt) + '</b>（本场结束后凭证作废）。存活全部夜晚即可获得奖励积分。</div>';
     }
   }
   const hasCode = mine && mine.code;
-  if (reserveBtn) reserveBtn.style.display = (!published || hasCode) ? 'none' : 'inline-block';
+  const mc = hasCode ? svCfgFromServer(mine) : null;
+  const expired = mc && Date.now() > mc.expiresAt;
+  const canReserve = published && (!hasCode || mc.voided || expired);
+  if (reserveBtn) reserveBtn.style.display = canReserve ? 'inline-block' : 'none';
   if (credBox) {
     if (!hasCode) {
       credBox.innerHTML = published ? '<div class="tip">你还没有预约，点击下方按钮领取凭证。</div>' : '';
     } else {
-      const timeOk = !mine.start_at || Date.now() >= new Date(mine.start_at).getTime();
-      const status = mine.survived === true ? '✅ 已成功存活' : (mine.survived === false ? '💀 本场未存活' : (mine.entered ? '🎮 已入场' : (mine.checked_in ? '✅ 已核销' : '📌 已预约')));
+      const timeOk = !mc.startAt || Date.now() >= mc.startAt - 10 * 60000;
+      const status = mc.voided || expired ? '⌛ 凭证已作废' : (mc.survived === true ? '✅ 已成功存活' : (mc.survived === false ? '💀 本场未存活' : (mc.entered ? '🎮 已入场' : (mc.checkedIn ? '✅ 已核销' : '📌 已预约'))));
       credBox.innerHTML =
         '<div class="sv-ticket">' +
           '<div class="sv-ticket-top">🎟️ 生存模式预约凭证</div>' +
           '<div class="sv-code">' + escapeHTML(mine.code) + '</div>' +
           '<div class="sv-ticket-rows">' +
             '<div><span>开启时间</span><b>' + svFmtTime(mine.start_at) + '</b></div>' +
+            '<div><span>本场结束 / 过期</span><b>' + svFmtTime(mc.expiresAt) + '</b></div>' +
             '<div><span>共几晚</span><b>' + (mine.nights || 0) + ' 晚</b></div>' +
+            '<div><span>商场 / 白天 / 夜晚</span><b>' + (mine.shop_min || 5) + ' / ' + (mine.day_min || 3) + ' / ' + (mine.night_min || 5) + ' 分</b></div>' +
             '<div><span>存活奖励</span><b>' + (mine.reward || 0) + ' 分</b></div>' +
             '<div><span>当前状态</span><b>' + status + '</b></div>' +
           '</div>' +
-          '<div class="sv-ticket-note">请妥善保存凭证号，到店/到点后输入凭证入场。</div>' +
+          '<div class="sv-ticket-note">统一时间轴：' + svTimelineText(mc) + '</div>' +
+          '<div class="sv-ticket-note">凭证在本场游戏结束后作废；请妥善保存凭证号，到点凭券入场。</div>' +
         '</div>' +
-        (mine.survived === false || mine.survived === true
+        (mc.voided || expired || mc.survived === false || mc.survived === true
           ? '<button class="btn gray small" onclick="svLoadMyStatus()">🔄 刷新状态</button>'
           : '<div class="field" style="max-width:320px;margin:8px auto"><input id="svEntryCode" placeholder="输入凭证号（SV 开头）" maxlength="10" style="text-align:center;text-transform:uppercase;font-family:monospace;letter-spacing:3px" value="' + escapeHTML(mine.code) + '"></div>' +
             '<button class="btn ' + (timeOk ? 'pink' : 'gray') + '" onclick="svEnterByTicket()">' +
-            (timeOk ? '🎮 凭证入场，开始游戏' : '⏳ 未到开启时间') + '</button>');
+            (timeOk ? '🎮 凭证入场，进入游戏' : '⏳ 未到开启时间') + '</button>');
     }
   }
   const d = document.getElementById('svModeDesc');
-  if (d && published) d.textContent = '已发布：' + svFmtTime(cfg.start_at) + ' 开启 · ' + cfg.nights + ' 晚 · 存活 ' + cfg.reward + ' 分';
+  if (d && published) d.textContent = '已发布：' + svFmtTime(cfg.start_at) + ' 开启 · ' + cfg.nights + ' 晚 · 商场 ' + (cfg.shop_min || 5) + '分/白天 ' + (cfg.day_min || 3) + '分/夜晚 ' + (cfg.night_min || 5) + '分 · 存活 ' + cfg.reward + ' 分';
 }
 async function svReserve() {
   if (!identity) { toast('请先登录', 'warn'); return; }
   if (!sb) { toast('需要连接云端才能预约', 'warn'); return; }
   try {
-    const r = await sb.rpc('survival_reserve', {
-      p_device: getDeviceKey(), p_nick: identity.nickname, p_real: identity.realName, p_class: identity.className
-    });
+    const r = await sb.rpc('survival_reserve', { p_device: getDeviceKey(), p_nick: identity.nickname, p_real: identity.realName, p_class: identity.className });
     if (r.error) throw r.error;
     const d = r.data;
     if (!d || d.ok === false) { toast((d && d.msg) || '预约失败', 'warn'); return; }
-    toast('预约成功！凭证：' + d.code);
+    toast('预约成功！凭证：' + d.code + '（本场结束后作废）');
     svLoadMyStatus();
   } catch (e) { console.warn(e); toast('预约失败：' + e.message, 'danger'); }
 }
@@ -4843,131 +4905,178 @@ async function svEnterByTicket() {
   } catch (e) { console.warn(e); toast('入场失败：' + e.message, 'danger'); }
 }
 
-/* ---------- 游戏主流程 ---------- */
+/* ================= 绝对时间轴：所有玩家统一阶段 ================= */
+/* 返回 {phase:'before'|'shop'|'day'|'night'|'over', night, leftMs} */
+function svTimeline(now) {
+  if (!sv || !sv.cfg) return { phase: 'shop', leftMs: 0, night: 0 };
+  const c = sv.cfg;
+  const shopMs = svCfgShopMs(), dayMs = svCfgDayMs(), nightMs = svCfgNightMs();
+  let t = now - c.startAt;
+  if (t < 0) return { phase: 'before', waitMs: -t, night: 0 };
+  if (t < shopMs) return { phase: 'shop', leftMs: shopMs - t, night: 0 };
+  t -= shopMs;
+  const cycle = dayMs + nightMs;
+  const idx = Math.floor(t / cycle);
+  if (idx >= c.nights) return { phase: 'over', night: c.nights, leftMs: 0 };
+  const inCycle = t - idx * cycle;
+  const night = idx + 1;
+  if (inCycle < dayMs) return { phase: 'day', night, leftMs: dayMs - inCycle };
+  return { phase: 'night', night, leftMs: nightMs - (inCycle - dayMs) };
+}
+
+/* ================= 游戏主流程 ================= */
 function svBeginGame(res) {
   svClearTimers();
+  svDetachKeys();
+  const cfg = svCfgFromServer(res);
   sv = {
-    cfg: res,
-    code: res.code,
-    participants: Math.max(1, Number(res.participants) || 1),
-    totalNights: Math.max(1, Number(res.nights) || 1),
-    reward: Math.max(0, Number(res.reward) || 0),
-    night: 1,
-    phase: 'shop',
-    points: Number(myPoints) || 0,
-    inventory: {},          // key -> level
-    upgradeCards: 0,
-    buySeq: 0,
-    roomReady: false,
-    myRoom: -1,
-    doorHp: 100,
-    ghosts: [],
-    boxes: [],
-    baseAtk: 6,
-    aggroPending: false,
-    timers: [],
-    quizOpen: false,
-    ended: false,
-    shopEnd: Date.now() + SV_SHOP_MS
+    cfg,
+    code: cfg.code, sessionKey: cfg.sessionKey,
+    participants: cfg.participants, totalNights: cfg.nights, reward: cfg.reward,
+    night: 0, phase: '', points: Number(myPoints) || 0,
+    inventory: {}, placed: {}, selectedItem: null, upgradeCards: 0, buySeq: 0,
+    player: { x: SV_MAP_W / 2, y: 95, speed: 165 }, keys: {},
+    inRoom: -1, doorClosed: false, boxOut: false,
+    rooms: SV_ROOM_DEFS.map(() => ({ hp: SV_DOOR_HP, level: 1 })),
+    boxes: [], ghosts: [], littleToads: 0, peers: [],
+    aggroPending: false, dragonCdUntil: 0,
+    timers: [], loopId: 0, quizOpen: false, ended: false,
+    lastPing: 0, lastPeerPull: 0, defAccum: 0, lastSkillAt: 0
   };
+  SV_ROOM_DEFS.forEach((r, i) => { sv.placed[i] = {}; });
   document.getElementById('svLobby').style.display = 'none';
-  const arena = document.getElementById('svArena');
-  arena.style.display = 'block';
+  document.getElementById('svArena').style.display = 'block';
   document.getElementById('svResult').style.display = 'none';
   svBuildArena();
-  svShowSection('shop');
-  svRenderShop();
-  sv.timerShop = setInterval(svTickShop, 250);
-  sv.timers.push(sv.timerShop);
+  svAttachKeys();
   updatePointsUI();
-  toast('5 分钟商场时间开始！用闯关积分购买道具布置房间。');
+  svStartLoop();
+  svApplyPhase(svTimeline(Date.now()), true);
+  toast('入场成功！游戏按统一时间轴进行：' + svTimelineText(cfg));
+}
+function svRoomCellGeom(def) {
+  const cell = Math.min(60, Math.floor((def.w - 24) / def.cols));
+  const gridW = cell * def.cols;
+  const x0 = def.x + Math.floor((def.w - gridW) / 2);
+  return { cell, x0, y0: SV_CELL_Y0, gridW, gridH: cell * def.rows, cellH: cell };
 }
 function svBuildArena() {
-  const shop = document.getElementById('svShopSec');
-  const day = document.getElementById('svDaySec');
-  const night = document.getElementById('svNightSec');
-  const overlay = document.getElementById('svOverlay');
-  // 商品网格
-  document.getElementById('svShopGrid').innerHTML = SV_ITEMS.map((d, i) =>
-    '<div class="sv-shop-item" onclick="svBuy(\'' + d.key + '\')">' +
-      '<div class="ic">' + d.icon + '</div>' +
+  document.getElementById('svShopGrid').innerHTML = SV_ITEMS.map(d =>
+    '<div class="sv-shop-item" onclick="svBuy(\'' + d.key + '\')" style="border-color:' + d.color + '55">' +
+      '<div class="ic" style="color:' + d.color + '">' + d.icon + '</div>' +
       '<div class="nm">' + d.name + '</div>' +
       '<div class="pr">' + d.price + ' 分</div>' +
-      '<div class="lv" id="svLv_' + d.key + '">拥有：0 级</div>' +
+      '<div class="lv" id="svLv_' + d.key + '">拥有：0</div>' +
       '<div class="ds">' + d.desc + '</div>' +
     '</div>').join('');
-  // 宿舍走廊（白天与夜晚共用）
-  const rooms = Array.from({ length: 6 }, (_, i) =>
-    '<div class="sv-room" id="svRoom' + i + '" onclick="svEnterRoom(' + i + ')">' +
-      '<div class="sv-room-tag">' + (i + 1) + ' 号房</div>' +
-      '<div class="sv-door" id="svDoor' + i + '">🚪</div>' +
-      '<div class="sv-room-items" id="svRoomItems' + i + '"></div>' +
-    '</div>').join('');
-  document.getElementById('svRooms').innerHTML = rooms;
-  document.getElementById('svGhostLayer').innerHTML = '';
-  document.getElementById('svBoxArea').innerHTML = '';
+  const cv = document.getElementById('svMapCanvas');
+  if (cv) {
+    cv.width = SV_MAP_W; cv.height = SV_MAP_H;
+    cv.onclick = svCanvasClick;
+  }
+  const bag = document.getElementById('svBagBar');
+  if (bag) bag.innerHTML = '';
 }
 function svShowSection(name) {
-  const shop = document.getElementById('svShopSec');
-  const corridor = document.getElementById('svCorridorWrap');
-  const dayCtrl = document.getElementById('svDaySec');
-  const nightCtrl = document.getElementById('svNightSec');
+  const shop = document.getElementById('svShopSec'), map = document.getElementById('svMapSec');
   if (shop) shop.style.display = (name === 'shop' ? 'block' : 'none');
-  if (corridor) corridor.style.display = (name === 'shop' ? 'none' : 'block');
-  if (dayCtrl) dayCtrl.style.display = (name === 'day' ? 'block' : 'none');
-  if (nightCtrl) nightCtrl.style.display = (name === 'night' || name === 'countdown' ? 'block' : 'none');
+  if (map) map.style.display = (name === 'shop' ? 'none' : 'block');
   svUpdateStatus();
+  if (name !== 'shop') svRenderCanvas();
 }
+function svMyDoor() { return sv && sv.inRoom >= 0 ? sv.rooms[sv.inRoom] : null; }
 function svUpdateStatus() {
   if (!sv) return;
   const bar = document.getElementById('svStatusBar');
   if (!bar) return;
-  const phaseName = { shop: '🛒 商场', day: '☀️ 白天', countdown: '⏳ 入房倒计时', night: '🌙 夜晚', result: '🏁 结算' }[sv.phase] || sv.phase;
+  const phaseName = { before: '⏳ 等待开场', shop: '🛒 商场', day: '☀️ 白天·走廊', night: '🌙 夜晚', over: '🏁 结算' }[sv.phase] || sv.phase;
+  const where = sv.inRoom >= 0 ? ('房间 ' + SV_ROOM_DEFS[sv.inRoom].name) : '走廊';
+  const door = svMyDoor();
+  const tl = svTimeline(Date.now());
+  const left = tl.leftMs != null ? svFmtDur(tl.leftMs) : (tl.waitMs != null ? svFmtDur(tl.waitMs) + '后开场' : '—');
   bar.innerHTML =
-    '<span>🌙 第 <b>' + sv.night + '</b>/' + sv.totalNights + ' 晚</span>' +
-    '<span>' + phaseName + '</span>' +
+    '<span>🌙 第 <b>' + Math.max(1, sv.night) + '</b>/' + sv.totalNights + ' 晚</span>' +
+    '<span>' + phaseName + ' <b>' + left + '</b></span>' +
+    '<span>📍 ' + where + '</span>' +
     '<span>💰 积分 <b>' + sv.points + '</b></span>' +
     '<span>🃏 升级卡 <b>' + sv.upgradeCards + '</b></span>' +
-    '<span>🚪 房门 <b id="svDoorHpTxt">' + Math.max(0, Math.round(sv.doorHp)) + '</b>/' + svDoorMax() + '</span>' +
-    '<span>👥 ' + sv.participants + ' 人</span>';
-  const own = SV_ITEMS.filter(d => svItemLevel(d.key) > 0);
-  const chips = own.length
-    ? own.map(d => '<span class="sv-chip" onclick="svUpgrade(\'' + d.key + '\')" title="点击用 1 张升级卡升级">' + d.icon + ' ' + d.name + ' Lv' + svItemLevel(d.key) + '</span>').join('')
-    : '<span class="tip">还没有布置道具</span>';
-  ['svMyRoomItems', 'svMyRoomItems2'].forEach(id => {
-    const roomItem = document.getElementById(id);
-    if (roomItem) roomItem.innerHTML = chips;
-  });
+    (door ? '<span>🚪 门 <b id="svDoorHpTxt">' + Math.max(0, Math.round(door.hp)) + '</b>/' + (SV_DOOR_HP * door.level) + '(Lv' + door.level + ')</span>' : '') +
+    '<span>👥 ' + sv.participants + ' 人</span>' +
+    '<span>🐸 小蟾蜍 <b>' + sv.littleToads + '</b></span>';
+  svRenderBag();
 }
-function svDoorMax() { return 100 + svItemLevel('door') * 40 + svItemLevel('bed') * 10; }
+function svPlacedCount(key) {
+  if (!sv) return 0;
+  let n = 0;
+  Object.keys(sv.placed).forEach(r => Object.keys(sv.placed[r]).forEach(c => { if (sv.placed[r][c].key === key) n++; }));
+  return n;
+}
+function svPlacedLevels(key) {
+  const out = [];
+  Object.keys(sv.placed).forEach(r => Object.keys(sv.placed[r]).forEach(c => { if (sv.placed[r][c].key === key) out.push(sv.placed[r][c].level || 1); }));
+  return out;
+}
 
-/* ---------- 商场 ---------- */
-function svRenderShop() {
-  SV_ITEMS.forEach(d => {
-    const el = document.getElementById('svLv_' + d.key);
-    if (el) el.textContent = '拥有：' + svItemLevel(d.key) + ' 级';
-  });
-  svUpdateStatus();
+/* ---------- 阶段进入/切换 ---------- */
+function svApplyPhase(t, force) {
+  if (!sv || sv.ended) return;
+  if (!force && t.phase === sv.phase) {
+    svUpdateStatus();
+    return;
+  }
+  const prev = sv.phase;
+  sv.phase = t.phase;
+  if (t.phase === 'before') {
+    svShowSection('shop');
+    const s = document.getElementById('svShopTimer');
+    if (s) s.textContent = '⏳ ' + svFmtDur(t.waitMs) + ' 后开场';
+  } else if (t.phase === 'shop') {
+    svClearNight();
+    sv.boxes = []; sv.ghosts = []; sv.inRoom = -1; sv.doorClosed = false; sv.boxOut = false;
+    svShowSection('shop');
+    svRenderShop();
+    if (prev !== 'shop') toast('🛒 商场时间：用闯关积分购买道具（按统一时间轴，到点自动进入白天）。');
+  } else if (t.phase === 'day') {
+    svClearNight();
+    sv.ghosts = []; sv.littleToads = 0;
+    sv.night = t.night;
+    sv.inRoom = -1; sv.doorClosed = false; sv.boxOut = false;
+    sv.player.x = SV_MAP_W / 2; sv.player.y = 95;
+    svShowSection('day');
+    svDropBlindboxes(t.night);
+    toast('☀️ 第 ' + t.night + ' 天白天：走廊抢夺盲盒（角色移动需要时间），抢完走进房间布置道具、关好房门。');
+  } else if (t.phase === 'night') {
+    sv.night = t.night;
+    svOverlay(false);
+    if (sv.inRoom < 0 || !sv.doorClosed) {
+      svKill('⏰ 夜晚来临前没有进入房间并关好房门，你被鬼击杀了！');
+      return;
+    }
+    svStartNight(t.night);
+  } else if (t.phase === 'over') {
+    svFinish(true);
+  }
 }
-function svTickShop() {
-  if (!sv || sv.phase !== 'shop') return;
-  const left = Math.max(0, sv.shopEnd - Date.now());
-  const el = document.getElementById('svShopTimer');
-  if (el) el.textContent = '⏱ 剩余 ' + Math.ceil(left / 1000) + ' 秒';
-  if (left <= 0) svEndShop();
+function svOverlay(show) {
+  const ov = document.getElementById('svOverlay');
+  if (ov) ov.style.display = show ? 'flex' : 'none';
+}
+
+/* ---------- 商城：积分购买 ---------- */
+function svRenderShop() {
+  SV_ITEMS.forEach(d => { const el = document.getElementById('svLv_' + d.key); if (el) el.textContent = '拥有：' + svItemLevel(d.key); });
+  svUpdateStatus();
 }
 function svBuy(key) {
   if (!sv || sv.phase !== 'shop') { toast('仅商场时间可购买', 'warn'); return; }
   const d = svDef(key); if (!d) return;
-  if (svItemLevel(key) > 0) { toast('已拥有该道具，夜晚答题获得升级卡后可升级', 'warn'); return; }
   const cost = d.price;
   const doLocal = () => {
     sv.points = Math.max(0, sv.points - cost);
     myPoints = sv.points; LS.set('pvz_points', myPoints); updatePointsUI();
-    sv.inventory[key] = 1;
-    if (key === 'door') sv.doorHp = svDoorMax();
-    svRenderShop(); svUpdateStatus();
-    toast('🛒 已购买 ' + d.icon + ' ' + d.name);
+    sv.inventory[key] = (sv.inventory[key] || 0) + 1;
+    svRenderShop();
+    toast('🛒 已购买 ' + d.icon + ' ' + d.name + ' ×1');
   };
   if (!sb) { doLocal(); return; }
   const pk = sv.code + ':buy:' + key + ':' + (++sv.buySeq) + ':' + Date.now();
@@ -4980,92 +5089,398 @@ function svBuy(key) {
     if (!x || x.ok === false) { toast((x && x.msg) || '购买失败', 'warn'); return; }
     sv.points = (typeof x.points === 'number') ? x.points : Math.max(0, sv.points - cost);
     myPoints = sv.points; LS.set('pvz_points', myPoints); updatePointsUI();
-    sv.inventory[key] = 1;
-    if (key === 'door') sv.doorHp = svDoorMax();
-    svRenderShop(); svUpdateStatus();
-    toast('🛒 已购买 ' + d.icon + ' ' + d.name);
+    sv.inventory[key] = (sv.inventory[key] || 0) + 1;
+    svRenderShop();
+    toast('🛒 已购买 ' + d.icon + ' ' + d.name + ' ×1');
   }).catch(e => { console.warn(e); toast('购买失败：' + e.message, 'danger'); });
 }
-function svEndShop() {
-  if (!sv || sv.phase !== 'shop') return;
-  svClearTimers();
-  sv.phase = 'day';
-  svShowSection('day');
-  svDropBlindboxes();
-  toast('天亮了！走廊掉落了盲盒，点击开启获取道具。');
-}
+function svEndShop() { toast('商场时间由统一时间轴控制，到点自动进入白天。', 'warn'); }
 
-/* ---------- 白天：盲盒 / 进房 / 答题 ---------- */
-function svDropBlindboxes() {
+/* ---------- 盲盒（多人抢夺，原子领取） ---------- */
+function svDropBlindboxes(dayIndex) {
   const n = Math.max(1, Math.ceil(sv.participants * 1.5));
-  const area = document.getElementById('svBoxArea');
-  if (!area) return;
-  area.innerHTML = '';
   sv.boxes = [];
   for (let i = 0; i < n; i++) {
-    const id = 'bx' + i;
-    const b = document.createElement('div');
-    b.className = 'sv-box'; b.id = id;
-    b.style.left = (4 + Math.random() * 88) + '%';
-    b.style.top = (10 + Math.random() * 62) + '%';
-    b.style.animationDelay = (Math.random() * 1.2).toFixed(2) + 's';
-    b.innerHTML = '🎁';
-    b.setAttribute('onclick', 'svOpenBlindbox(' + i + ')');
-    area.appendChild(b);
-    sv.boxes.push(id);
+    sv.boxes.push({
+      id: 'b' + i, day: dayIndex,
+      x: 44 + Math.random() * (SV_MAP_W - 88),
+      y: SV_CORRIDOR.y0 + 26 + Math.random() * (SV_CORRIDOR.y1 - SV_CORRIDOR.y0 - 52)
+    });
   }
-  const tip = document.getElementById('svBoxTip');
-  if (tip) tip.textContent = '本场 ' + sv.participants + ' 人参与，走廊掉落 ' + n + ' 个盲盒（参与人数 ×1.5）。';
+  if (sb && sv.sessionKey) {
+    sb.rpc('survival_init_boxes', { p_session: sv.sessionKey, p_day: dayIndex, p_count: n }).catch(e => console.warn(e));
+  }
+  const tip = document.getElementById('svMapTip');
+  if (tip) tip.textContent = '本场 ' + sv.participants + ' 人参与，走廊掉落 ' + n + ' 个盲盒（参与人数 ×1.5）。多人同时抢，先碰到先得！';
 }
-function svOpenBlindbox(i) {
-  if (!sv || sv.phase !== 'day') return;
-  const id = 'bx' + i;
-  const el = document.getElementById(id);
-  if (!el || sv.boxes.indexOf(id) < 0) return;
-  el.remove();
-  sv.boxes = sv.boxes.filter(x => x !== id);
-  const d = SV_ITEMS[Math.floor(Math.random() * SV_ITEMS.length)];
-  if (svItemLevel(d.key) === 0) {
-    sv.inventory[d.key] = 1;
-    if (d.key === 'door') sv.doorHp = svDoorMax();
-    toast('🎁 盲盒开出：' + d.icon + ' ' + d.name + '（已布置）');
-  } else {
-    sv.upgradeCards++;
-    toast('🎁 盲盒开出：升级卡 ×1');
-  }
-  svUpdateStatus();
-  const tip = document.getElementById('svBoxTip');
-  if (tip && sv.boxes.length === 0) tip.textContent = '盲盒已全部开启。点房间进入并关好房门，再进入夜晚倒计时。';
+function svRandomBoxReward() {
+  if (Math.random() < 0.45) return { kind: 'card' };
+  const pool = SV_ITEMS.filter(d => d.key !== 'bed');
+  const d = pool[Math.floor(Math.random() * pool.length)];
+  return { kind: 'item', key: d.key, icon: d.icon, name: d.name };
 }
-function svEnterRoom(i) {
-  if (!sv) return;
-  if (sv.phase !== 'day' && sv.phase !== 'countdown') { toast('现在不能进房', 'warn'); return; }
-  sv.myRoom = i; sv.roomReady = true;
-  for (let k = 0; k < 6; k++) {
-    const r = document.getElementById('svRoom' + k);
-    if (r) r.classList.toggle('mine', k === i);
-    const dr = document.getElementById('svDoor' + k);
-    if (dr) dr.textContent = k === i ? '🔒' : '🚪';
-  }
-  toast('你已进入 ' + (i + 1) + ' 号房并关好房门！');
+function svGrantReward(r) {
+  if (r.kind === 'card') { sv.upgradeCards++; toast('🎁 盲盒：升级卡 ×1'); }
+  else { sv.inventory[r.key] = (sv.inventory[r.key] || 0) + 1; toast('🎁 盲盒：' + r.icon + ' ' + r.name + ' ×1（已进背包）'); }
   svUpdateStatus();
 }
-function svUpgrade(key) {
-  if (!sv) return;
-  const lv = svItemLevel(key); const d = svDef(key);
-  if (!d || lv <= 0) return;
-  if (lv >= d.maxlv) { toast(d.name + ' 已达最高等级', 'warn'); return; }
-  if (sv.upgradeCards <= 0) { toast('没有升级卡，答对题目可获得', 'warn'); return; }
-  sv.upgradeCards--;
-  sv.inventory[key] = lv + 1;
-  if (key === 'door') sv.doorHp = Math.min(svDoorMax(), sv.doorHp + 40);
-  toast('⬆️ ' + d.name + ' 升到 Lv' + (lv + 1));
-  svUpdateStatus();
+function svCollectAtPlayer() {
+  const hit = sv.boxes.find(b => Math.hypot(sv.player.x - b.x, sv.player.y - b.y) < 26);
+  if (!hit) return;
+  const reward = svRandomBoxReward();
+  const remove = () => { sv.boxes = sv.boxes.filter(b => b.id !== hit.id); };
+  if (sb && sv.sessionKey) {
+    sb.rpc('survival_claim_box', {
+      p_session: sv.sessionKey, p_day: hit.day, p_box: hit.id,
+      p_device: getDeviceKey(), p_item: reward.kind === 'item' ? reward.key : 'card'
+    }).then(r => {
+      if (r.error) throw r.error;
+      if (r.data && r.data.ok) { svGrantReward(reward); remove(); }
+      else { remove(); toast('这个盲盒被别人抢先一步！', 'warn'); }
+    }).catch(e => { svGrantReward(reward); remove(); });
+  } else { svGrantReward(reward); remove(); }
 }
 
-/* ---------- 答题：升级卡 / 答错触发仇恨 ---------- */
+/* ---------- 主循环：绝对时间驱动 + 角色移动 + 多人同步 ---------- */
+function svStartLoop() { if (!sv || sv.loopId) return; sv.loopId = setInterval(svTickLoop, 33); sv.timers.push(sv.loopId); }
+function svTickLoop() {
+  if (!sv || sv.ended) return;
+  const now = Date.now();
+  const tl = svTimeline(now);
+  svApplyPhase(tl);
+  if (sv.ended) return;
+  if (sv.phase === 'day' && sv.inRoom < 0 && !sv.quizOpen) {
+    let dx = 0, dy = 0;
+    const sp = sv.player.speed * (svPlacedCount('speedup') > 0 ? 1.8 : 1);
+    const step = sp * 0.033;
+    if (sv.keys['ArrowUp'] || sv.keys['w']) dy -= step;
+    if (sv.keys['ArrowDown'] || sv.keys['s']) dy += step;
+    if (sv.keys['ArrowLeft'] || sv.keys['a']) dx -= step;
+    if (sv.keys['ArrowRight'] || sv.keys['d']) dx += step;
+    if (dx || dy) {
+      if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
+      sv.player.x = Math.max(20, Math.min(SV_MAP_W - 20, sv.player.x + dx));
+      sv.player.y = Math.max(SV_CORRIDOR.y0 + 14, Math.min(SV_CORRIDOR.y1 - 14, sv.player.y + dy));
+    }
+    svCollectAtPlayer();
+  }
+  // 白天最后10秒倒计时提示
+  if (sv.phase === 'day' && tl.leftMs != null && tl.leftMs <= SV_COUNTDOWN_MS) {
+    svOverlay(true);
+    const el = document.getElementById('svCountdownNum');
+    if (el) el.textContent = Math.ceil(tl.leftMs / 1000);
+  } else if (sv.phase !== 'countdown') svOverlay(false);
+  // 多人同步（1秒节流）
+  if (sb && sv.sessionKey && now - sv.lastPing > 1000) {
+    sv.lastPing = now;
+    sb.rpc('survival_ping', {
+      p_session: sv.sessionKey, p_device: getDeviceKey(), p_nick: (identity && identity.nickname) || '',
+      p_x: sv.player.x, p_y: sv.player.y, p_room: sv.inRoom, p_alive: !sv.ended
+    }).catch(() => {});
+    sb.rpc('survival_live_players', { p_session: sv.sessionKey }).then(r => {
+      if (r.data && Array.isArray(r.data)) sv.peers = r.data.filter(p => p.device !== getDeviceKey());
+    }).catch(() => {});
+  }
+  svRenderCanvas();
+}
+function svAttachKeys() {
+  svDetachKeys();
+  sv._keyDown = e => {
+    if (!sv || sv.quizOpen) return;
+    const k = e.key;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(k)) {
+      sv.keys[k] = true; e.preventDefault();
+    }
+  };
+  sv._keyUp = e => { if (sv) sv.keys[e.key] = false; };
+  window.addEventListener('keydown', sv._keyDown);
+  window.addEventListener('keyup', sv._keyUp);
+}
+function svDetachKeys() {
+  try {
+    if (sv && sv._keyDown) window.removeEventListener('keydown', sv._keyDown);
+    if (sv && sv._keyUp) window.removeEventListener('keyup', sv._keyUp);
+  } catch (e) {}
+}
+
+/* ---------- 房间：进房 / 关门 / 门升级 / 格子放置 ---------- */
+function svDoorGeom(def) { return { x: def.x + def.w / 2, y: SV_ROOM_Y0 - 2 }; }
+function svNearDoor() {
+  if (!sv || sv.inRoom >= 0) return -1;
+  for (let i = 0; i < SV_ROOM_DEFS.length; i++) {
+    const g = svDoorGeom(SV_ROOM_DEFS[i]);
+    if (Math.hypot(sv.player.x - g.x, sv.player.y - g.y) < 80) return i;
+  }
+  return -1;
+}
+function svEnterRoom(i) {
+  if (!sv || (sv.phase !== 'day' && sv.phase !== 'night')) { toast('现在不能进房', 'warn'); return; }
+  if (sv.inRoom >= 0) return;
+  if (i < 0 || i >= SV_ROOM_DEFS.length) { toast('先走到某间房门口再进入', 'warn'); return; }
+  sv.inRoom = i; sv.doorClosed = true; sv.boxOut = false;
+  toast('你已进入 ' + SV_ROOM_DEFS[i].name + ' 号房并关好房门！木门耐久 ' + sv.rooms[i].hp + '/' + (SV_DOOR_HP * sv.rooms[i].level) + '。');
+  svUpdateStatus(); svRenderCanvas();
+}
+function svExitRoom() {
+  if (!sv || sv.inRoom < 0) return;
+  if (sv.phase === 'night') { toast('夜晚不能离开房间', 'warn'); return; }
+  const g = svDoorGeom(SV_ROOM_DEFS[sv.inRoom]);
+  sv.inRoom = -1; sv.doorClosed = false; sv.boxOut = false;
+  sv.player.x = g.x; sv.player.y = 100;
+  toast('你回到了走廊。');
+  svUpdateStatus();
+}
+function svUpgradeDoor() {
+  if (!sv || sv.inRoom < 0) { toast('先进入房间', 'warn'); return; }
+  const r = sv.rooms[sv.inRoom];
+  if (r.level >= 10) { toast('木门已达最高等级', 'warn'); return; }
+  if (sv.upgradeCards <= 0) { toast('没有升级卡，答对题目可获得', 'warn'); return; }
+  sv.upgradeCards--; r.level++; r.hp += SV_DOOR_HP;
+  toast('🚪 木门升到 Lv' + r.level + '，耐久上限 +' + SV_DOOR_HP + '！');
+  svUpdateStatus(); svRenderCanvas();
+}
+function svRenderBag() {
+  const bag = document.getElementById('svBagBar');
+  if (!bag || !sv) return;
+  const owned = SV_ITEMS.filter(d => (sv.inventory[d.key] || 0) > 0);
+  bag.innerHTML =
+    '<span class="sv-bag-label">背包</span>' +
+    (owned.length
+      ? owned.map(d =>
+          '<button class="sv-bag-item' + (sv.selectedItem === d.key ? ' sel' : '') + '" onclick="svSelectItem(\'' + d.key + '\')" style="border-color:' + d.color + '">' +
+            d.icon + ' ' + d.name + ' ×' + sv.inventory[d.key] +
+          '</button>').join('')
+      : '<span class="tip">背包空空，商场购买或走廊盲盒可获得道具</span>') +
+    '<button class="sv-bag-item" onclick="svUpgradeDoor()" style="border-color:#8d6e63">🚪 升级木门(' + sv.upgradeCards + '卡)</button>' +
+    (svPlacedCount('dragon') > 0 ? '<button class="sv-bag-item" onclick="svUseDragon()" style="border-color:#c0392b">🗡️ 屠龙刀(手动)</button>' : '') +
+    (svPlacedCount('boxGod') > 0 ? '<button class="sv-bag-item" onclick="svToggleBoxGod()" style="border-color:#d35400">📦 箱神:' + (sv.boxOut ? '床在外' : '床在内') + '</button>' : '');
+  const hint = document.getElementById('svPlaceHint');
+  if (hint) hint.textContent = sv.selectedItem
+    ? '已选中「' + svDef(sv.selectedItem).name + '」→ 点击房间空格子放置（一格一物）；点已放置道具用升级卡升级'
+    : (sv.inRoom >= 0 ? '点击背包道具放到房间格子；答对题得升级卡，可升级道具或木门。' : '用 WASD 抢盲盒；走到房门口点「进入房间」。');
+}
+function svSelectItem(key) {
+  if (!sv || (sv.inventory[key] || 0) <= 0) return;
+  sv.selectedItem = (sv.selectedItem === key ? null : key);
+  svRenderBag();
+}
+function svCanvasClick(e) {
+  if (!sv || (sv.phase !== 'day' && sv.phase !== 'night')) return;
+  const cv = document.getElementById('svMapCanvas');
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  const rw = rect.width || SV_MAP_W, rh = rect.height || SV_MAP_H;
+  const x = (e.clientX - rect.left) * (SV_MAP_W / rw);
+  const y = (e.clientY - rect.top) * (SV_MAP_H / rh);
+  if (!isFinite(x) || !isFinite(y)) return;
+  if (y < SV_ROOM_Y0) {
+    for (let i = 0; i < SV_ROOM_DEFS.length; i++) {
+      const g = svDoorGeom(SV_ROOM_DEFS[i]);
+      if (Math.hypot(x - g.x, y - (SV_ROOM_Y0 - 30)) < 95) { svEnterRoom(i); return; }
+    }
+    if (sv.phase === 'day' && sv.inRoom < 0) { sv.player.x = x; sv.player.y = y; }
+    return;
+  }
+  if (sv.inRoom < 0) { toast('先进入房间才能放置道具', 'warn'); return; }
+  const def = SV_ROOM_DEFS[sv.inRoom], gm = svRoomCellGeom(def);
+  const col = Math.floor((x - gm.x0) / gm.cell), row = Math.floor((y - gm.y0) / gm.cellH);
+  if (col < 0 || col >= def.cols || row < 0 || row >= def.rows) return;
+  const cell = row * def.cols + col, slot = sv.placed[sv.inRoom][cell];
+  if (slot) { svUpgradeAt(sv.inRoom, cell); return; }
+  if (!sv.selectedItem) { toast('先在背包里选中一个道具', 'warn'); return; }
+  if ((sv.inventory[sv.selectedItem] || 0) <= 0) { toast('该道具已用完', 'warn'); return; }
+  const key = sv.selectedItem;
+  sv.inventory[key]--;
+  sv.placed[sv.inRoom][cell] = { key, level: 1 };
+  if (key === 'repair') { sv.rooms[sv.inRoom].hp = SV_DOOR_HP * sv.rooms[sv.inRoom].level; toast('🔨 紧急维修：房门耐久已回满！'); }
+  else toast('已放置 ' + svDef(key).icon + ' ' + svItemName(key, 1) + ' 到 ' + def.name + ' 号房');
+  if ((sv.inventory[key] || 0) <= 0) sv.selectedItem = null;
+  svUpdateStatus(); svRenderCanvas();
+}
+function svUpgradeAt(room, cell) {
+  const slot = sv.placed[room] && sv.placed[room][cell];
+  if (!slot) return;
+  const d = svDef(slot.key);
+  if (slot.level >= d.maxlv) { toast(svItemName(slot.key, slot.level) + ' 已达最高等级', 'warn'); return; }
+  if (sv.upgradeCards <= 0) { toast('没有升级卡，答对题目可获得', 'warn'); return; }
+  sv.upgradeCards--; slot.level++;
+  if (slot.key === 'toad' && slot.level >= 2) toast('🐊 有毒蟾蜍进化为「毒母」！伤害翻倍，每分钟产小蟾蜍');
+  else toast('⬆️ ' + svItemName(slot.key, slot.level) + ' Lv' + slot.level);
+  svUpdateStatus(); svRenderCanvas();
+}
+
+/* ---------- 夜晚：鬼 AI + 道具效果 ---------- */
+function svNightRoomDef() { return sv.inRoom >= 0 ? sv.inRoom : 0; }
+function svStartNight(night) {
+  if (!sv || sv.ended) return;
+  sv.phase = 'night';
+  const count = SV_GHOST_HP && (2 * Math.pow(2, night - 1));  // 首晚2只，逐晚翻倍
+  const hp = SV_GHOST_HP * Math.pow(2, night - 1);            // 血50起，逐晚翻倍
+  const atk = SV_GHOST_ATK * Math.pow(2, night - 1);          // 攻5起，逐晚翻倍
+  const myRoom = svNightRoomDef();
+  sv.ghosts = [];
+  for (let i = 0; i < count; i++) {
+    const home = i % 2 === 0 ? { x: 16, y: 60 + (i % 3) * 34 } : { x: SV_MAP_W - 16, y: 60 + (i % 3) * 34 };
+    sv.ghosts.push({
+      id: 'gh' + i, alive: true, hp, maxHp: hp, atk,
+      speed: (46 + night * 4) * (svPlacedCount('slowtrap') > 0 ? 0.7 : 1),
+      state: 'approach', target: (i === 0 && (sv.aggroPending || sv.inRoom >= 0)) ? myRoom : Math.floor(Math.random() * SV_ROOM_DEFS.length),
+      x: home.x, y: home.y, homeX: home.x, homeY: home.y,
+      attackNext: Date.now() + 1200, skillNext: Date.now() + 9000,
+      stunUntil: 0, netUntil: 0, poisonUntil: 0, poisonDmg: 0, poisonNext: 0,
+      aggro: i === 0
+    });
+  }
+  sv.aggroPending = false;
+  sv.defAccum = 0; sv.lastSkillAt = Date.now();
+  svClearNight();
+  sv.timerNight = setInterval(svTickNight, 100);
+  sv.timers.push(sv.timerNight);
+  toast('🌙 第 ' + night + ' 晚开始！' + count + ' 只鬼（血' + hp + '/攻' + atk + '）随机敲门。');
+}
+function svDamageGhost(g, dmg, src) {
+  if (!g || !g.alive) return;
+  g.hp -= dmg;
+  if (g.hp <= 0) { g.hp = 0; g.alive = false; }
+}
+function svTickNight() {
+  if (!sv || sv.phase !== 'night' || sv.ended) return;
+  const now = Date.now();
+  const room = svNightRoomDef();
+  const door = sv.rooms[room];
+  // 每 1 秒结算持续型防御道具
+  sv.defAccum += 100;
+  if (sv.defAccum >= 1000) { sv.defAccum -= 1000; svTickDefenses(room); }
+  // 鬼 AI
+  sv.ghosts.forEach(g => {
+    if (!g.alive) return;
+    // 毒伤持续
+    if (now < g.poisonUntil && now >= g.poisonNext) { g.poisonNext = now + 1000; svDamageGhost(g, g.poisonDmg, '毒'); }
+    if (!g.alive) return;
+    // 控制：符咒 / 诱捕网
+    if (now < g.stunUntil || now < g.netUntil) return;
+    // 逃跑 / 回血
+    if (g.hp < g.maxHp * 0.1 && g.state !== 'flee' && g.state !== 'recover') {
+      g.state = 'flee';
+      if (svPlacedCount('trapNet') > 0) { g.netUntil = now + 2000; }  // 诱捕：100%网住逃跑鬼2秒
+    }
+    if (g.state === 'flee') {
+      if (svPlacedCount('trapNet') > 0 && g.netUntil <= now) g.netUntil = now + 2000;
+      svMoveToward(g, g.homeX, g.homeY, g.speed * 1.7 * 0.1);
+      if (Math.hypot(g.x - g.homeX, g.y - g.homeY) < 12) g.state = 'recover';
+      return;
+    }
+    if (g.state === 'recover') {
+      g.hp = Math.min(g.maxHp, g.hp + g.maxHp * 0.1);  // 每秒回10%，约10秒回满
+      if (g.hp >= g.maxHp) { g.state = 'approach'; g.target = room; }
+      return;
+    }
+    // 技能释放（符咒弹射器：30%概率控制3秒）
+    if (now >= g.skillNext) {
+      g.skillNext = now + 9000 + Math.random() * 4000;
+      const tal = svPlacedLevels('talisman');
+      if (tal.length && Math.random() < 0.3) { g.stunUntil = now + 3000; }
+    }
+    // 追门 / 攻击
+    const dg = svDoorGeom(SV_ROOM_DEFS[g.target]);
+    const dist = Math.hypot(dg.x - g.x, dg.y - g.y);
+    if (g.state === 'approach' || dist > 14) {
+      g.state = 'approach';
+      svMoveToward(g, dg.x, dg.y, g.speed * 0.1);
+    } else {
+      g.state = 'attack';
+      const fridge = svPlacedCount('fridge') > 0;
+      const interval = 1000 * (fridge ? 1.25 : 1);  // 冰箱：减缓20%攻速
+      if (now >= g.attackNext) {
+        g.attackNext = now + interval;
+        const barrier = svPlacedLevels('barrier');
+        const inBarrier = barrier.length && (now - (sv._nightStart || now)) < Math.max(...barrier) * 5000;
+        if (!inBarrier) door.hp -= g.atk;  // 每次攻击扣门5（逐晚翻倍）
+      }
+      if (door.hp <= 0) {
+        // 门破，鬼进房；碰到人即死（箱神弹出床则碰不到）
+        if (g.target === room && !sv.boxOut) { svKill('👹 房门被鬼撞破，鬼进房抓到了你！'); return; }
+        door.hp = SV_DOOR_HP * door.level;
+        g.state = 'approach';
+      }
+    }
+  });
+  // 全部鬼被消灭或时间到
+  const anyAlive = sv.ghosts.some(g => g.alive);
+  const tl = svTimeline(now);
+  const hpTxt = document.getElementById('svDoorHpTxt');
+  if (hpTxt) hpTxt.textContent = Math.max(0, Math.round(door.hp));
+  const nt = document.getElementById('svNightTip');
+  if (nt) nt.textContent = '🌙 第 ' + sv.night + '/' + sv.totalNights + ' 晚 · 存活鬼 ' + sv.ghosts.filter(g => g.alive).length + ' 只 · 单只血 ' + Math.round(SV_GHOST_HP * Math.pow(2, sv.night - 1)) + '/攻 ' + (SV_GHOST_ATK * Math.pow(2, sv.night - 1)) + ' · 门 ' + Math.max(0, Math.round(door.hp)) + '/' + (SV_DOOR_HP * door.level);
+  if (door.hp <= 0) { svKill('💀 房门被鬼敲破，你被鬼抓走了！'); return; }
+  if ((!anyAlive || tl.phase !== 'night') && !sv.ended) svEndNight();
+}
+function svMoveToward(g, tx, ty, step) {
+  const dx = tx - g.x, dy = ty - g.y, d = Math.hypot(dx, dy) || 1;
+  g.x += (dx / d) * step; g.y += (dy / d) * step;
+}
+function svTickDefenses(room) {
+  if (!sv) return;
+  const foes = sv.ghosts.filter(g => g.alive && g.target === room);
+  if (!foes.length) return;
+  const nearest = () => foes.slice().sort((a, b) => Math.hypot(a.x - sv.player.x, a.y - sv.player.y) - Math.hypot(b.x - sv.player.x, b.y - sv.player.y))[0];
+  // 炮台：初始5/s，每级翻倍
+  svPlacedLevels('turret').forEach(lv => { const g = nearest(); if (g) svDamageGhost(g, 5 * Math.pow(2, lv - 1), '炮台'); });
+  // 青蛙：吐舌2伤/次
+  svPlacedLevels('frog').forEach(lv => { const g = nearest(); if (g) svDamageGhost(g, 2 * lv, '青蛙'); });
+  // 毒蟾蜍：5伤带毒；毒母伤害翻倍+每分钟产1-8小蟾蜍（每只每秒1伤）
+  svPlacedLevels('toad').forEach(lv => {
+    const g = nearest();
+    if (g) {
+      svDamageGhost(g, 5 * (lv >= 2 ? 2 : 1), '毒蟾蜍');
+      g.poisonUntil = Date.now() + 3000; g.poisonDmg = lv >= 2 ? 2 : 1; g.poisonNext = Date.now() + 1000;
+    }
+    if (lv >= 2 && Math.random() < 1 / 60) { sv.littleToads += 1 + Math.floor(Math.random() * 8); }
+  });
+  // 大角蟾蜍：主动追击，5伤/次
+  svPlacedLevels('hornToad').forEach(lv => { const g = foes.slice().sort((a, b) => a.hp - b.hp)[0]; if (g) svDamageGhost(g, 5 * lv, '大角蟾蜍'); });
+  // 小蟾蜍持续输出：每只每秒1伤
+  if (sv.littleToads > 0) {
+    const g = nearest();
+    if (g) svDamageGhost(g, sv.littleToads * 1, '小蟾蜍');
+    else sv.littleToads = Math.max(0, sv.littleToads - 1);
+  }
+  // 维修台：每秒回门2%
+  const r = sv.rooms[room];
+  svPlacedLevels('repairDesk').forEach(lv => { r.hp = Math.min(SV_DOOR_HP * r.level, r.hp + (SV_DOOR_HP * r.level) * 0.02 * lv); });
+}
+function svUseDragon() {
+  if (!sv || sv.phase !== 'night') { toast('只能在夜晚使用屠龙刀', 'warn'); return; }
+  const now = Date.now();
+  if (now < sv.dragonCdUntil) { toast('屠龙刀冷却中', 'warn'); return; }
+  const lvs = svPlacedLevels('dragon');
+  if (!lvs.length) { toast('先放置屠龙刀', 'warn'); return; }
+  const pct = Math.max(...lvs) >= 2 ? 0.25 : 0.20;  // 屠龙刀20% → 小李屠龙刀25%
+  let hit = 0;
+  sv.ghosts.forEach(g => { if (g.alive) { svDamageGhost(g, g.maxHp * pct, '屠龙刀'); hit++; } });
+  sv.dragonCdUntil = now + 8000;
+  toast('🗡️ 屠龙刀斩击！对 ' + hit + ' 只鬼造成 ' + Math.round(pct * 100) + '% 最大生命伤害（8秒冷却）');
+  svUpdateStatus();
+}
+function svToggleBoxGod() {
+  if (!sv || svPlacedCount('boxGod') <= 0) { toast('先放置箱神', 'warn'); return; }
+  sv.boxOut = !sv.boxOut;
+  toast('📦 箱神：床已' + (sv.boxOut ? '弹到房间外——鬼碰不到你！' : '弹回房间内。'));
+  svUpdateStatus();
+}
+function svClearNight() { if (sv && sv.timerNight) { clearInterval(sv.timerNight); sv.timerNight = 0; } }
+function svEndNight() {
+  if (!sv || sv.phase !== 'night' || sv.ended) return;
+  svClearNight();
+  sv.ghosts = []; sv.littleToads = 0;
+  // 时间轴会自动切入下一阶段；这里只做提示，避免重复触发
+  const tl = svTimeline(Date.now());
+  svApplyPhase(tl);
+}
+
+/* ---------- 答题：升级卡 / 答错激怒鬼 ---------- */
 function svOpenQuiz() {
-  if (!sv || (sv.phase !== 'day' && sv.phase !== 'night' && sv.phase !== 'countdown')) { toast('现在不能答题', 'warn'); return; }
+  if (!sv || (sv.phase !== 'day' && sv.phase !== 'night')) { toast('现在不能答题', 'warn'); return; }
   if (sv.quizOpen) return;
   const pool = (typeof ALL_QUESTIONS !== 'undefined' && ALL_QUESTIONS.length) ? ALL_QUESTIONS : [];
   if (!pool.length) { toast('题库为空', 'warn'); return; }
@@ -5095,8 +5510,7 @@ function svSubmitQuiz() { if (sv && sv.quizQ) svJudgeQuiz(sv.quizAns); }
 function svJudgeQuiz(sel) {
   if (!sv || !sv.quizQ || sv.quizJudged) return;
   sv.quizJudged = true;
-  const q = sv.quizQ;
-  const right = q.answer || [];
+  const q = sv.quizQ, right = q.answer || [];
   const correct = right.length === sel.size && right.every(i => sel.has(i));
   try { recordAttempt(q, correct); } catch (e) {}
   right.forEach(i => { const el = document.getElementById('svq' + i); if (el) el.classList.add('right'); });
@@ -5108,7 +5522,7 @@ function svJudgeQuiz(sel) {
   if (correct) {
     sv.upgradeCards++;
     res.style.color = '#2e7d32';
-    res.textContent = '✅ 答对了！获得升级卡 ×1，可用于升级已布置的道具。';
+    res.textContent = '✅ 答对了！获得升级卡 ×1，可升级道具或木门。';
     try { Audio8.playSfx('correct'); } catch (e) {}
     svUpdateStatus();
     setTimeout(svCloseQuiz, 900);
@@ -5127,147 +5541,141 @@ function svCloseQuiz() {
 }
 function svTriggerAggro() {
   if (!sv) return;
-  if (sv.phase !== 'night') { sv.aggroPending = true; toast('😱 鬼被激怒了！入夜后会直冲你的房门。', 'warn'); return; }
-  let g = sv.ghosts.find(x => x.alive);
+  if (sv.phase !== 'night') {
+    sv.aggroPending = true;
+    if (sv.phase === 'day') {
+      const tl = svTimeline(Date.now());
+      if (tl.leftMs <= 8000) { /* 临近夜晚，入夜直冲 */ }
+    }
+    toast('😱 鬼被激怒了！入夜后会直冲你的房门。', 'warn');
+    return;
+  }
+  const g = sv.ghosts.find(x => x.alive);
   if (!g) { toast('😱 鬼被激怒，但本晚的鬼已被消灭。', 'warn'); return; }
-  g.target = sv.myRoom >= 0 ? sv.myRoom : Math.floor(Math.random() * 6);
-  g.progress = 0; g.aggro = true; g.speed = g.speed * 2.2;
+  g.target = svNightRoomDef(); g.state = 'approach'; g.aggro = true; g.speed *= 1.4;
   toast('😱 一只鬼被激怒，正全速冲向你的房门！', 'warn');
 }
+function svStartCountdown() { toast('夜晚按统一时间轴自动开始，请留意白天剩余时间并及时进房关门。', 'warn'); }
 
-/* ---------- 入房倒计时 ---------- */
-function svStartCountdown() {
-  if (!sv || sv.phase !== 'day') return;
-  sv.phase = 'countdown';
-  svShowSection('night');
-  // 倒计时期间仍展示走廊与房间
-  document.getElementById('svOverlay').style.display = 'flex';
-  const end = Date.now() + SV_COUNTDOWN_MS;
-  const tick = () => {
-    if (!sv || sv.phase !== 'countdown') return;
-    const left = Math.max(0, end - Date.now());
-    const el = document.getElementById('svCountdownNum');
-    if (el) el.textContent = Math.ceil(left / 1000);
-    if (left <= 0) {
-      document.getElementById('svOverlay').style.display = 'none';
-      if (!sv.roomReady) { svKill('⏰ 倒计时结束前没有进入房间并关好房门，你被鬼击杀了！'); return; }
-      svStartNight();
-    }
-  };
-  sv.timerCount = setInterval(tick, 100);
-  sv.timers.push(sv.timerCount);
-  tick();
-}
-
-/* ---------- 夜晚：鬼敲门 / 炮台 / 翻倍 ---------- */
-function svStartNight() {
+/* ---------- Canvas 渲染 ---------- */
+function svRenderCanvas() {
   if (!sv) return;
-  sv.phase = 'night';
-  svShowSection('night');
-  document.getElementById('svOverlay').style.display = 'none';
-  const count = 2 * Math.pow(2, sv.night - 1);          // 首晚 2 只，逐晚翻倍
-  const atk = sv.baseAtk * Math.pow(2, sv.night - 1);   // 攻击力逐晚翻倍
-  const hp = 12 + 6 * (sv.night - 1);
-  if (svItemLevel('fridge') > 0) sv.doorHp = Math.min(svDoorMax(), sv.doorHp + svItemLevel('fridge') * 20);
-  const layer = document.getElementById('svGhostLayer');
-  layer.innerHTML = '';
-  sv.ghosts = [];
-  for (let i = 0; i < count; i++) {
-    const g = {
-      id: 'gh' + i, alive: true, hp: hp, maxHp: hp, atk: atk,
-      speed: 0.10 / (1 + svItemLevel('light') * 0.15),
-      progress: 0, fromLeft: i % 2 === 0,
-      target: Math.floor(Math.random() * 6), aggro: false,
-      wait: 0
-    };
-    if (i === 0 && (sv.aggroPending || sv.myRoom >= 0)) { g.target = sv.myRoom >= 0 ? sv.myRoom : g.target; g.aggro = true; g.speed *= 1.6; }
-    const el = document.createElement('div');
-    el.className = 'sv-ghost' + (g.fromLeft ? ' from-l' : ' from-r');
-    el.id = g.id; el.innerHTML = '👻';
-    layer.appendChild(el);
-    g.el = el;
-    sv.ghosts.push(g);
-  }
-  sv.aggroPending = false;
-  sv.nightEnd = Date.now() + SV_NIGHT_MS;
-  svClearTimers();
-  sv.timerNight = setInterval(svTickNight, 100);
-  sv.timers.push(sv.timerNight);
-  const tl = svDef('turret') && svItemLevel('turret') > 0 ? Math.max(450, 1400 - svItemLevel('generator') * 200) : 0;
-  if (tl) { sv.timerTurret = setInterval(svTurretFire, tl); sv.timers.push(sv.timerTurret); }
-  toast('🌙 第 ' + sv.night + ' 晚开始！' + count + ' 只鬼随机敲门，攻击力 ×' + atk + '。');
-}
-function svGhostStyle(g) {
-  if (!g.el) return;
-  const start = g.fromLeft ? -6 : 106;
-  const end = g.target * (100 / 6) + (100 / 12);
-  const x = start + (end - start) * Math.min(1, g.progress);
-  g.el.style.left = x + '%';
-  g.el.style.top = (12 + (g.id.charCodeAt(g.id.length - 1) % 3) * 20) + '%';
-}
-function svTickNight() {
-  if (!sv || sv.phase !== 'night') return;
-  let alive = 0;
-  sv.ghosts.forEach(g => {
-    if (!g.alive) return;
-    alive++;
-    if (g.progress < 1) {
-      g.progress = Math.min(1, g.progress + g.speed * 0.1 * 1.5);
-      svGhostStyle(g);
-    } else {
-      // 到达房门：敲我的门才掉血；敲别人门则稍后改 targeting
-      if (g.target === sv.myRoom) {
-        sv.doorHp -= g.atk * 0.1;
-      } else {
-        g.wait += 0.1;
-        if (g.wait > 2) { g.wait = 0; g.target = Math.random() < 0.5 ? sv.myRoom : Math.floor(Math.random() * 6); g.progress = 0; }
+  const cv = document.getElementById('svMapCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+  const W = SV_MAP_W, H = SV_MAP_H;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#141428'; ctx.fillRect(0, 0, W, H);
+  // 走廊
+  ctx.fillStyle = '#263238';
+  ctx.fillRect(16, SV_CORRIDOR.y0, W - 32, SV_CORRIDOR.y1 - SV_CORRIDOR.y0);
+  ctx.strokeStyle = '#37474f'; ctx.lineWidth = 1; ctx.setLineDash([6, 6]);
+  for (let x = 16; x <= W - 16; x += 44) { ctx.beginPath(); ctx.moveTo(x, SV_CORRIDOR.y0); ctx.lineTo(x, SV_CORRIDOR.y1); ctx.stroke(); }
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#90a4ae'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('走廊（WASD 移动 · 碰盲盒抢夺 · 多人同场）', 28, SV_CORRIDOR.y0 + 20);
+  // 盲盒
+  sv.boxes.forEach(b => {
+    ctx.save(); ctx.shadowColor = '#ffd54f'; ctx.shadowBlur = 12;
+    ctx.fillStyle = '#ffd54f';
+    ctx.beginPath(); ctx.moveTo(b.x, b.y - 11); ctx.lineTo(b.x + 11, b.y); ctx.lineTo(b.x, b.y + 11); ctx.lineTo(b.x - 11, b.y); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = '#5d4037'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('?', b.x, b.y); ctx.restore();
+  });
+  // 其他玩家
+  sv.peers.forEach(p => {
+    if (p.room >= 0 || !p.alive) return;
+    ctx.save(); ctx.globalAlpha = 0.6;
+    ctx.fillStyle = '#26c6da'; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(p.nick || '玩家', p.x, p.y - 14); ctx.restore();
+  });
+  // 房间
+  SV_ROOM_DEFS.forEach((def, i) => {
+    const gm = svRoomCellGeom(def);
+    ctx.save();
+    ctx.fillStyle = (sv.inRoom === i) ? '#2d3a2d' : '#222235';
+    ctx.fillRect(def.x, SV_ROOM_Y0, def.w, SV_ROOM_Y1 - SV_ROOM_Y0);
+    ctx.strokeStyle = (sv.inRoom === i) ? '#66bb6a' : '#45456a'; ctx.lineWidth = (sv.inRoom === i) ? 3 : 2;
+    ctx.strokeRect(def.x, SV_ROOM_Y0, def.w, SV_ROOM_Y1 - SV_ROOM_Y0);
+    ctx.fillStyle = '#cfd8dc'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(def.name + ' 号房 · ' + (def.cols * def.rows) + ' 格', def.x + def.w / 2, SV_ROOM_Y0 + 22);
+    for (let r = 0; r < def.rows; r++) for (let c = 0; c < def.cols; c++) {
+      const gx = gm.x0 + c * gm.cell, gy = gm.y0 + r * gm.cellH;
+      ctx.fillStyle = '#1a1a2e'; ctx.fillRect(gx + 2, gy + 2, gm.cell - 4, gm.cellH - 4);
+      ctx.strokeStyle = '#37374f'; ctx.lineWidth = 1; ctx.strokeRect(gx + 2, gy + 2, gm.cell - 4, gm.cellH - 4);
+      const slot = sv.placed[i][r * def.cols + c];
+      if (slot) {
+        const d = svDef(slot.key);
+        ctx.save(); ctx.shadowColor = d.color; ctx.shadowBlur = 10;
+        ctx.fillStyle = d.color; ctx.globalAlpha = 0.28; ctx.fillRect(gx + 4, gy + 4, gm.cell - 8, gm.cellH - 8);
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+        ctx.fillStyle = d.color; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(d.sym, gx + gm.cell / 2, gy + gm.cellH / 2 - 3);
+        ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('Lv' + slot.level, gx + gm.cell / 2, gy + gm.cellH - 4); ctx.restore();
       }
     }
+    // 门
+    const dg = svDoorGeom(def), rr = sv.rooms[i], maxHp = SV_DOOR_HP * rr.level;
+    const hpPct = Math.max(0, Math.min(1, rr.hp / maxHp));
+    ctx.fillStyle = '#1a1a1a'; ctx.fillRect(dg.x - 28, SV_ROOM_Y0 - 11, 56, 7);
+    ctx.fillStyle = hpPct > 0.5 ? '#2ecc71' : hpPct > 0.2 ? '#f1c40f' : '#e74c3c';
+    ctx.fillRect(dg.x - 28, SV_ROOM_Y0 - 11, 56 * hpPct, 7);
+    ctx.fillStyle = (sv.inRoom === i && sv.doorClosed) ? '#7f8c8d' : '#5d4037';
+    ctx.fillRect(dg.x - 26, SV_ROOM_Y0 - 4, 52, 12);
+    ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(sv.inRoom === i ? (sv.doorClosed ? '🔒门Lv' + rr.level : '门开') : '进入', dg.x, SV_ROOM_Y0 + 40);
+    ctx.restore();
   });
-  const hpTxt = document.getElementById('svDoorHpTxt');
-  if (hpTxt) hpTxt.textContent = Math.max(0, Math.round(sv.doorHp));
-  const nt = document.getElementById('svNightTip');
-  if (nt) nt.textContent = '🌙 第 ' + sv.night + '/' + sv.totalNights + ' 晚 · 存活鬼 ' + alive + ' 只 · 单只攻击 ' + sv.baseAtk * Math.pow(2, sv.night - 1) + ' · 房门耐久 ' + Math.max(0, Math.round(sv.doorHp)) + '/' + svDoorMax();
-  if (sv.doorHp <= 0) { svKill('💀 房门被鬼敲破，你被鬼抓走了！'); return; }
-  if (alive === 0 || Date.now() >= sv.nightEnd) svEndNight();
+  svDrawPlayer(ctx);
+  sv.ghosts.forEach(g => { if (g.alive) svDrawGhost(ctx, g); });
+  const grd = ctx.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 700);
+  grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
 }
-function svTurretFire() {
-  if (!sv || sv.phase !== 'night') return;
-  const dmg = svItemLevel('turret') * 10;
-  if (dmg <= 0) return;
-  const targets = sv.ghosts.filter(g => g.alive && g.target === sv.myRoom);
-  const pool = targets.length ? targets : sv.ghosts.filter(g => g.alive);
-  if (!pool.length) return;
-  const g = pool[Math.floor(Math.random() * pool.length)];
-  g.hp -= dmg;
-  if (g.hp <= 0) {
-    g.alive = false;
-    if (g.el) { g.el.textContent = '💨'; setTimeout(() => { if (g.el) g.el.remove(); }, 500); }
-  }
+function svDrawPlayer(ctx) {
+  let px, py;
+  if (sv.inRoom >= 0) {
+    const def = SV_ROOM_DEFS[sv.inRoom], gm = svRoomCellGeom(def);
+    px = def.x + def.w / 2; py = gm.y0 + gm.cellH * def.rows / 2;
+  } else { px = sv.player.x; py = sv.player.y; }
+  ctx.save();
+  ctx.fillStyle = '#3498db'; ctx.shadowColor = 'rgba(52,152,219,.6)'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.rect(px - 18, py - 16, 36, 32); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#ecf0f1'; ctx.fillRect(px - 14, py - 14, 28, 9);
+  ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(px, py - 2, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(px - 3, py - 4, 1.8, 0, Math.PI * 2); ctx.arc(px + 3, py - 4, 1.8, 0, Math.PI * 2); ctx.fill();
+  if (sv.phase === 'day') { ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Z', px + 16, py - 12); }
+  if (sv.boxOut) { ctx.fillStyle = '#d35400'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('床在外', px, py - 22); }
+  ctx.restore();
 }
-function svEndNight() {
-  if (!sv || sv.phase !== 'night') return;
-  svClearTimers();
-  sv.ghosts.forEach(g => { if (g.el) g.el.remove(); });
-  sv.ghosts = [];
-  if (sv.night >= sv.totalNights) { svFinish(true); return; }
-  sv.night++;
-  sv.phase = 'day';
-  svShowSection('day');
-  svDropBlindboxes();
-  toast('☀️ 天亮了！你熬过了第 ' + (sv.night - 1) + ' 晚。走廊又掉落了盲盒。');
+function svDrawGhost(ctx, g) {
+  const px = g.x, py = g.y;
+  ctx.save();
+  const flee = g.state === 'flee' || g.state === 'recover';
+  ctx.shadowColor = flee ? '#f39c12' : '#e74c3c'; ctx.shadowBlur = 18;
+  ctx.fillStyle = flee ? '#d68910' : '#c0392b';
+  ctx.beginPath(); ctx.arc(px, py - 4, 16, Math.PI, 0);
+  ctx.lineTo(px + 16, py + 14); ctx.quadraticCurveTo(px + 8, py + 9, px, py + 14);
+  ctx.quadraticCurveTo(px - 8, py + 19, px - 16, py + 14); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#f1c40f';
+  ctx.beginPath(); ctx.ellipse(px - 5, py - 4, 3.5, 5, 0, 0, Math.PI * 2); ctx.ellipse(px + 5, py - 4, 3.5, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(px - 5, py - 4, 1.6, 0, Math.PI * 2); ctx.arc(px + 5, py - 4, 1.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'red'; ctx.fillRect(px - 18, py - 26, 36, 4);
+  ctx.fillStyle = (g.hp / g.maxHp < 0.1) ? '#e74c3c' : '#2ecc71';
+  ctx.fillRect(px - 18, py - 26, 36 * Math.max(0, g.hp / g.maxHp), 4);
+  if (Date.now() < g.stunUntil) { ctx.fillStyle = '#f1c40f'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('符咒', px, py - 30); }
+  ctx.restore();
 }
 
 /* ---------- 结算 ---------- */
-function svKill(reason) {
-  if (!sv || sv.ended) return;
-  svClearTimers();
-  svFinish(false, reason);
-}
+function svKill(reason) { if (!sv || sv.ended) return; svClearNight(); svFinish(false, reason); }
 function svFinish(survived, reason) {
   if (!sv || sv.ended) return;
   sv.ended = true; sv.phase = 'result';
-  svShowSection('day');
+  svDetachKeys(); svOverlay(false); svClearTimers();
   document.getElementById('svLobby').style.display = 'none';
   document.getElementById('svArena').style.display = 'none';
   const result = document.getElementById('svResult');
@@ -5279,12 +5687,9 @@ function svFinish(survived, reason) {
       '本场共 ' + sv.totalNights + ' 晚，你成功存活 <b>' + nights + '</b> 晚。<br>' +
       (survived
         ? '奖励：<b style="color:#e65100">' + sv.reward + ' 积分</b>，正在发放…'
-        : (reason ? reason + '<br>' : '') + '未成功存活全部夜晚，本场无积分奖励。') +
+        : (reason ? reason + '<br>' : '') + '未成功存活全部夜晚，本场无积分奖励。<br>本场凭证已作废。') +
     '</div>';
-  // 上报结果
-  if (sb) {
-    try { sb.rpc('survival_result', { p_device: getDeviceKey(), p_code: sv.code, p_nights: nights, p_survived: survived }).catch(e => console.warn(e)); } catch (e) {}
-  }
+  if (sb) { try { sb.rpc('survival_result', { p_device: getDeviceKey(), p_code: sv.code, p_nights: nights, p_survived: survived }).catch(e => console.warn(e)); } catch (e) {} }
   if (survived) svAward();
 }
 async function svAward() {
@@ -5293,28 +5698,18 @@ async function svAward() {
     const r = await sb.rpc('survival_award', { p_device: getDeviceKey(), p_code: sv.code });
     if (r.error) throw r.error;
     const d = r.data;
-    if (d && d.ok) {
-      toast('🎉 已到账 ' + (d.reward || sv.reward) + ' 积分！');
-      await refreshPoints(true);
-    } else {
-      toast((d && d.msg) || '奖励发放失败，请联系老师', 'warn');
-    }
+    if (d && d.ok) { toast('🎉 已到账 ' + (d.reward || sv.reward) + ' 积分！'); await refreshPoints(true); }
+    else toast((d && d.msg) || '奖励发放失败，请联系老师', 'warn');
   } catch (e) { console.warn(e); toast('奖励发放失败：' + e.message, 'danger'); }
 }
-function svLeave() {
-  svClearTimers();
-  if (sv) sv.ended = true;
-  showScreen('levelScreen');
-}
-
-/* ---------- 计时器清理 ---------- */
+function svLeave() { svClearTimers(); svDetachKeys(); if (sv) sv.ended = true; showScreen('levelScreen'); }
 function svClearTimers() {
   if (!sv) return;
   (sv.timers || []).forEach(t => { try { clearInterval(t); } catch (e) {} });
-  sv.timers = [];
+  sv.timers = []; sv.loopId = 0; sv.timerNight = 0;
 }
 
-/* ================= 教师端：生存模式配置与名单 ================= */
+/* ================= 教师端 ================= */
 async function svTeacherRender() {
   const form = document.getElementById('svCfgInfo');
   if (!sb) { if (form) form.innerHTML = '<div class="tip">需要 Supabase 云端</div>'; return; }
@@ -5326,13 +5721,21 @@ async function svTeacherRender() {
       document.getElementById('svStartAt').value = '';
       document.getElementById('svNights').value = 3;
       document.getElementById('svReward').value = 50;
+      document.getElementById('svShopMin').value = 5;
+      document.getElementById('svDayMin').value = 3;
+      document.getElementById('svNightMin').value = 5;
     } else {
+      const c = svCfgFromServer(cfg);
       form.innerHTML =
         '<div class="stat-row" style="margin:6px 0">' +
           '<div class="stat-box"><div class="n" style="font-size:14px">' + svFmtTime(cfg.start_at) + '</div><div class="l">开启时间</div></div>' +
           '<div class="stat-box"><div class="n">' + cfg.nights + '</div><div class="l">晚数</div></div>' +
           '<div class="stat-box"><div class="n">' + cfg.reward + '</div><div class="l">存活奖励</div></div>' +
-        '</div><div class="tip">凭证号前缀场次：' + escapeHTML(cfg.session_key || '—') + '</div>';
+          '<div class="stat-box"><div class="n">' + cfg.shop_min + '分</div><div class="l">商场</div></div>' +
+          '<div class="stat-box"><div class="n">' + cfg.day_min + '分</div><div class="l">白天</div></div>' +
+          '<div class="stat-box"><div class="n">' + cfg.night_min + '分</div><div class="l">夜晚</div></div>' +
+        '</div>' +
+        '<div class="tip" style="line-height:1.9">统一时间轴：<br>' + svTimelineText(c) + '<br>凭证过期：' + svFmtTime(c.expiresAt) + ' · 场次：' + escapeHTML(cfg.session_key || '—') + '</div>';
     }
   }
   try {
@@ -5344,7 +5747,7 @@ async function svTeacherRender() {
 function svRenderRoster() {
   const body = document.getElementById('svRosterBody');
   if (!body) return;
-  if (!SV_ROSTER.length) { body.innerHTML = '<tr><td colspan="8" style="text-align:center;opacity:.7">暂无预约</td></tr>'; return; }
+  if (!SV_ROSTER.length) { body.innerHTML = '<tr><td colspan="10" style="text-align:center;opacity:.7">暂无预约</td></tr>'; return; }
   body.innerHTML = SV_ROSTER.map(r =>
     '<tr>' +
       '<td>' + fmtTime(r) + '</td>' +
@@ -5355,19 +5758,24 @@ function svRenderRoster() {
       '<td>' + (r.entered ? '✅' : '—') + '</td>' +
       '<td>' + (r.survived === true ? '🏆 存活' : (r.survived === false ? '💀 淘汰' : '—')) + '</td>' +
       '<td>' + (r.nights_survived || 0) + '</td>' +
+      '<td>' + (r.expires_at ? svFmtTime(r.expires_at) : '—') + '</td>' +
+      '<td>' + (r.voided ? '⌛作废' : '有效') + '</td>' +
     '</tr>').join('');
 }
 async function svPublish() {
   if (!sb) { toast('需要 Supabase 云端', 'warn'); return; }
-  const start = document.getElementById('svStartAt').value;       // datetime-local
+  const start = document.getElementById('svStartAt').value;
   const nights = Number(document.getElementById('svNights').value) || 3;
   const reward = Number(document.getElementById('svReward').value) || 0;
+  const shopMin = Number(document.getElementById('svShopMin').value) || 5;
+  const dayMin = Number(document.getElementById('svDayMin').value) || 3;
+  const nightMin = Number(document.getElementById('svNightMin').value) || 5;
   if (!start) { toast('请选择开启时间', 'warn'); return; }
   const startAt = new Date(start).toISOString();
   try {
-    const r = await sb.rpc('survival_save_config', { p_start: startAt, p_nights: nights, p_reward: reward, p_publish: true });
+    const r = await sb.rpc('survival_save_config', { p_start: startAt, p_nights: nights, p_reward: reward, p_publish: true, p_shop_min: shopMin, p_day_min: dayMin, p_night_min: nightMin });
     if (r.error) throw r.error;
-    toast('✅ 生存模式已发布：' + svFmtTime(startAt) + ' 开启，' + nights + ' 晚，存活 ' + reward + ' 分');
+    toast('✅ 已发布：' + svFmtTime(startAt) + ' 开启 · ' + nights + ' 晚 · 商场' + shopMin + '分/白天' + dayMin + '分/夜晚' + nightMin + '分 · 存活' + reward + '分（旧凭证已作废）');
     svTeacherRender();
   } catch (e) { console.warn(e); toast('发布失败：' + e.message, 'danger'); }
 }
@@ -5376,7 +5784,7 @@ async function svCloseConfig() {
   try {
     const r = await sb.rpc('survival_close');
     if (r.error) throw r.error;
-    toast('已关闭当前场次（历史预约与结果保留）');
+    toast('已关闭当前场次，所有凭证作废（历史结果保留）');
     svTeacherRender();
   } catch (e) { console.warn(e); toast('关闭失败：' + e.message, 'danger'); }
 }
@@ -5390,10 +5798,11 @@ async function svTeacherCheckin() {
     const d = r.data;
     if (!d || d.ok === false) { toast((d && d.msg) || '核销失败', 'warn'); return; }
     toast('✅ 核销成功：' + (d.nickname || code));
-    document.getElementById('svCheckinCode').value = '';
     svTeacherRender();
   } catch (e) { console.warn(e); toast('核销失败：' + e.message, 'danger'); }
 }
+
+/* ================= 启动 ================= */
 
 /* ================= 启动 ================= */
 window.onload = async function () {
