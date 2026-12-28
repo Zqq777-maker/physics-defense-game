@@ -1312,7 +1312,8 @@ function enterAfterPrivacy() {
 }
 
 function showScreen(id) {
-  ['loginScreen', 'levelScreen', 'challengeScreen', 'detectiveScreen', 'pkScreen', 'survivalScreen'].forEach(s => document.getElementById(s).classList.toggle('active', s === id));
+  // 切换全部 .screen（含运行时动态创建的盲盒分类/关卡/游戏屏），避免返回主界面时被动态屏遮住
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   const inGame = id === 'game';
   document.getElementById('gameScreen').style.display = inGame ? 'flex' : 'none';
   document.getElementById('teacherScreen').classList.toggle('active', id === 'teacher');
@@ -7354,6 +7355,10 @@ window.onload = async function () {
       document.body.appendChild(d);
     }
     bbShow('bbCategoryScreen');
+    // 进入分类页后后台静默预热总题库，点「你的运气好吗？」时基本秒开
+    if (!bankReady() && typeof AssetLoader !== 'undefined') {
+      AssetLoader.ensure('total_questions.js').catch(function () {});
+    }
   }
   function openClassic() { bbShow('challengeScreen'); }
 
@@ -7361,13 +7366,26 @@ window.onload = async function () {
   function levelMeta() { return (typeof TOTAL_LEVEL_META !== 'undefined') ? TOTAL_LEVEL_META : []; }
   function allQuestions() { return (typeof TOTAL_ALL_QUESTIONS !== 'undefined') ? TOTAL_ALL_QUESTIONS : []; }
 
-  /* 总题库按需加载：进入盲盒关卡前确保 total_questions.js 已就绪 */
+  /* 总题库按需加载：进入盲盒关卡前确保 total_questions.js 已就绪（带加载提示 + 失败重试） */
+  function bankReady() {
+    return typeof TOTAL_ALL_QUESTIONS !== 'undefined' && typeof TOTAL_LEVEL_META !== 'undefined';
+  }
   function ensureBank(cb) {
-    if (typeof TOTAL_ALL_QUESTIONS !== 'undefined' && typeof TOTAL_LEVEL_META !== 'undefined') { cb(); return; }
+    if (bankReady()) { cb(); return; }
+    bbToast('题库加载中，请稍候…');
+    function fallback() {
+      var s = document.createElement('script');
+      s.src = 'total_questions.js';
+      s.onload = function () { if (bankReady()) cb(); else bbToast('题库数据异常，请刷新页面重试', 'danger'); };
+      s.onerror = function () { bbToast('题库加载失败，请检查网络后重试', 'danger'); };
+      document.head.appendChild(s);
+    }
     if (typeof AssetLoader !== 'undefined') {
-      AssetLoader.ensure('total_questions.js').then(cb).catch(function (e) { console.warn(e); bbToast('题库加载失败，请检查网络后重试', 'danger'); });
+      AssetLoader.ensure('total_questions.js').then(function () {
+        if (bankReady()) cb(); else fallback();
+      }).catch(function (e) { console.warn(e); fallback(); });
     } else {
-      var s = document.createElement('script'); s.src = 'total_questions.js'; s.onload = cb; document.head.appendChild(s);
+      fallback();
     }
   }
 
