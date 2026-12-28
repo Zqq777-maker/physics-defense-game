@@ -4919,6 +4919,9 @@ async function svLoadMyStatus() {
       const minTip = c.minPoints > 0
         ? '<br><span style="color:#c62828;font-weight:800">🔒 参与门槛：积分需 ≥ ' + c.minPoints + ' 分（你当前 ' + (Number(myPoints) || 0) + ' 分），不足者预约不发放凭证。</span>'
         : '';
+      const startedTip = Date.now() >= c.startAt
+        ? '<br><span style="color:#c62828;font-weight:800">⏰ 本场已开始，预约已截止，只能预约尚未开始的场次；请等待老师发布下一场。</span>'
+        : '';
       box.innerHTML =
         '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0">' +
           '<div class="sv-stat"><div class="n">' + svFmtTime(cfg.start_at) + '</div><div class="l">开启时间</div></div>' +
@@ -4926,17 +4929,20 @@ async function svLoadMyStatus() {
           '<div class="sv-stat"><div class="n">' + (cfg.nights || 0) + '</div><div class="l">共几晚</div></div>' +
           '<div class="sv-stat"><div class="n">' + (cfg.reward || 0) + ' 分</div><div class="l">存活奖励</div></div>' +
         '</div>' +
-        '<div class="tip" style="line-height:1.9">统一时间轴（按教师端时间，全员一致）：<br>' + svTimelineText(c) + '<br>本场结束 / 凭证过期：<b>' + svFmtTime(c.expiresAt) + '</b>（结束后凭证作废）。存活全部夜晚即可获得奖励积分。' + minTip + '</div>';
+        '<div class="tip" style="line-height:1.9">统一时间轴（按教师端时间，全员一致）：<br>' + svTimelineText(c) + '<br>本场结束 / 凭证过期：<b>' + svFmtTime(c.expiresAt) + '</b>（结束后凭证作废）。存活全部夜晚即可获得奖励积分。<br>预约规则：仅在教师规定场次<b>开始前</b>可预约，开始后不可预约。' + minTip + startedTip + '</div>';
     }
   }
   const hasCode = mine && mine.code;
   const mc = hasCode ? svCfgFromServer(mine) : null;
   const expired = mc && Date.now() > mc.expiresAt;
-  const canReserve = published && (!hasCode || mc.voided || expired);
+  const started = published && cfg.start_at && Date.now() >= new Date(cfg.start_at).getTime();
+  const canReserve = published && !started && (!hasCode || mc.voided || expired);
   if (reserveBtn) reserveBtn.style.display = canReserve ? 'inline-block' : 'none';
   if (credBox) {
     if (!hasCode) {
-      credBox.innerHTML = published ? '<div class="tip">你还没有预约，点击下方按钮领取凭证。</div>' : '';
+      credBox.innerHTML = !published ? '' : (started
+        ? '<div class="tip" style="color:#ffab91">⏰ 本场已开始，预约已截止，不能预约；请等待老师发布下一场。</div>'
+        : '<div class="tip">你还没有预约，点击下方按钮领取凭证。</div>');
     } else {
       const timeOk = !mc.startAt || Date.now() >= mc.startAt - 10 * 60000;
       const status = mc.voided || expired ? '⌛ 凭证已作废' : (mc.survived === true ? '✅ 已成功存活' : (mc.survived === false ? '💀 本场未存活' : (mc.entered ? '🎮 已入场' : (mc.checkedIn ? '✅ 已核销' : '📌 已预约'))));
@@ -4971,7 +4977,13 @@ async function svReserve() {
   if (!sb) { toast('需要连接云端才能预约', 'warn'); return; }
   try {
     const cfgR = await sb.rpc('survival_get_config');
-    const minP = Number(cfgR.data && cfgR.data.min_points) || 0;
+    const cd = cfgR.data || {};
+    if (cd.start_at && Date.now() >= new Date(cd.start_at).getTime()) {
+      toast('本场已开始，不能预约；请等待老师发布下一场', 'warn');
+      svLoadMyStatus();
+      return;
+    }
+    const minP = Number(cd.min_points) || 0;
     if (minP > 0 && (Number(myPoints) || 0) < minP) {
       toast('你的积分不足 ' + minP + ' 分，无法预约本场生存模式', 'warn');
       svLoadMyStatus();
