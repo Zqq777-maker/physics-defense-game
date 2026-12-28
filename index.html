@@ -27771,7 +27771,13 @@ const TOTAL_ALL_QUESTIONS = [{"q":"如图为泰山景区的机器狗在搬运垃
   function devKey() { return (typeof getDeviceKey === 'function') ? getDeviceKey() : (LSGet('pvz_device_key', '') || 'dev_unknown'); }
   function sbClient() { return (typeof sb !== 'undefined') ? sb : null; }
   function bbToast(msg, t) { if (typeof toast === 'function') toast(msg, t); else alert(msg); }
-  function bbShow(id) { if (typeof showScreen === 'function') showScreen(id); }
+  function bbShow(id) {
+    if (typeof showScreen === 'function') showScreen(id);
+    // showScreen 只切换固定 6 个屏幕，需对动态新建的盲盒屏幕统一激活
+    document.querySelectorAll('.screen').forEach(function (s) {
+      s.classList.toggle('active', s.id === id);
+    });
+  }
 
   /* ---------------- CSS ---------------- */
   var CSS = [
