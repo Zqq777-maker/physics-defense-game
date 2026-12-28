@@ -270,6 +270,9 @@ body.teacher-locked .gate-card input,body.teacher-locked .gate-card .gate-submit
 .modal-close:hover{background:var(--red);color:#fff;transform:rotate(90deg)}
 .blindbox-close{position:fixed;top:18px;right:20px;z-index:5;width:40px;height:40px;border:none;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:24px;font-weight:900;cursor:pointer}
 .sidebar{position:relative}
+/* 排行榜从游戏内移到主界面查看：独立居中浮层 */
+#sideBar{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9990;width:min(94vw,460px);max-height:86vh;overflow:auto;padding:18px 20px;border-radius:18px;border:3px solid #d9c39a;background:linear-gradient(180deg,rgba(36,52,22,.98),rgba(22,32,14,.98));box-shadow:0 18px 60px rgba(0,0,0,.55)}
+#sideBar h3{font-size:17px}
 .side-close{position:absolute;top:7px;right:9px;width:26px;height:26px;border:none;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;font-size:17px;cursor:pointer;line-height:24px}
 .detective-frame{width:100%;height:min(68vh,620px);border:none;border-radius:12px;background:#fff}
 /* 探案全屏：iframe 铺满整个视口，仅保留右上角退出按钮 */
@@ -535,6 +538,7 @@ body.detective-fs .detective-fs-bar{display:block}
       <div id="noticeBannerText"></div>
       <button class="btn small" onclick="openNoticeBoard()">查看公告</button>
     </div>
+    <button class="btn orange" style="margin-top:12px;width:100%" onclick="toggleLeaderboard()">🏆 排行榜</button>
   </div>
 </div>
 
@@ -543,7 +547,6 @@ body.detective-fs .detective-fs-bar{display:block}
   <div class="wood-card">
     <h2>🌱 闯关模式</h2>
     <div class="mode-grid" id="levelGrid"></div>
-    <button class="btn pink" style="margin-top:14px" onclick="openPKMenu()">⚔️ 双人 PK 模式</button>
     <button class="btn gray small" onclick="showScreen('levelScreen')">返回主界面</button>
   </div>
 </div>
@@ -650,7 +653,6 @@ body.detective-fs .detective-fs-bar{display:block}
     <button class="chip purple" onclick="openDex('plant')">📖 图鉴</button>
     <button class="chip blue" onclick="openMyReview()">📄 我的回顾</button>
     <button class="chip pink" onclick="document.getElementById('feedbackModal').classList.add('active')">💌 留言</button>
-    <button class="chip orange" onclick="toggleLeaderboard()">🏆 排行榜</button>
     <button class="chip gray" onclick="backToLevels()">🏠</button>
   </div>
   <div class="top-bar hide" id="pkBar">
@@ -676,10 +678,12 @@ body.detective-fs .detective-fs-bar{display:block}
     </div>
     <div class="lawn" id="lawn"></div>
   </div>
-  <div class="sidebar hide" id="sideBar">
-    <button class="side-close" onclick="toggleLeaderboard()" title="关闭排行榜">✕</button>
-    <h3>🏆 实时排行榜（昵称）<span id="lbCount" style="font-size:11px;color:#cddc8a;font-weight:600"></span></h3><ul id="leaderboard"><li style="text-align:center;opacity:.6">加载中…</li></ul>
-  </div>
+</div>
+
+<!-- 排行榜浮层（主界面可直接查看，与游戏界面解耦） -->
+<div class="sidebar hide" id="sideBar">
+  <button class="side-close" onclick="toggleLeaderboard()" title="关闭排行榜">✕</button>
+  <h3>🏆 实时排行榜（昵称）<span id="lbCount" style="font-size:11px;color:#cddc8a;font-weight:600"></span></h3><ul id="leaderboard"><li style="text-align:center;opacity:.6">加载中…</li></ul>
 </div>
 
 <!-- 答题 -->
@@ -2019,7 +2023,7 @@ function startGame(level) {
   state.score = 0; state.kills = 0; state.placed = 0; state.maxZ = 20; state.speedPenalty = 0;
   state.asked = new Set(); state.spawnAcc = 0;
   showScreen('game'); document.getElementById('singleBar').classList.remove('hide');
-  document.getElementById('pkBar').classList.add('hide'); document.getElementById('sideBar').style.display = '';
+  document.getElementById('pkBar').classList.add('hide'); document.getElementById('sideBar').classList.add('hide');
   buildLawn(); renderHand(); updateTopbar(); updateMusicButton(); loadLeaderboard();
   state.hand.push(Object.assign({}, PLANT_DEFS.peashooter)); renderHand();
   lawn.onclick = plantAt;
@@ -3602,7 +3606,7 @@ function pkStart() {
   showScreen('game');
   document.getElementById('singleBar').classList.add('hide');
   document.getElementById('pkBar').classList.remove('hide');
-  document.getElementById('sideBar').style.display = 'none';
+  document.getElementById('sideBar').classList.add('hide');
   const wait = document.getElementById('pkWait'); if (wait) wait.style.display = 'none';
   document.getElementById('pkRoom').textContent = '房间 ' + state.room;
   document.getElementById('pkRole').textContent = state.role === 'host' ? '🌻 我方：植物方' : '🧟 我方：僵尸方';
