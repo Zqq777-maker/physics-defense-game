@@ -516,22 +516,22 @@ body.detective-fs .detective-fs-bar{display:block}
     <h2>🎮 选择模式</h2>
     <div class="big-block" onclick="showScreen('challengeScreen')">
       <div class="bb-ic">🌱</div>
-      <div><div class="bb-title">闯关模式</div><div class="bb-desc" id="levelCountDesc"></div></div>
+      <div><div class="bb-title">闯关模式</div></div>
       <div class="bb-arrow">›</div>
     </div>
     <div class="big-block pink" onclick="openPKMenu()">
       <div class="bb-ic">⚔️</div>
-      <div><div class="bb-title">双人 PK 模式</div><div class="bb-desc">实时对战：房主植物方 · 客机僵尸方</div></div>
+      <div><div class="bb-title">双人 PK 模式</div></div>
       <div class="bb-arrow">›</div>
     </div>
     <div class="big-block blue" onclick="showScreen('detectiveScreen')">
       <div class="bb-ic">🕵️</div>
-      <div><div class="bb-title">探案模式</div><div class="bb-desc">两起案件，收集线索成为星级侦探</div></div>
+      <div><div class="bb-title">探案模式</div></div>
       <div class="bb-arrow">›</div>
     </div>
     <div class="big-block orange" onclick="openSurvival()">
       <div class="bb-ic">🏚️</div>
-      <div><div class="bb-title">生存模式</div><div class="bb-desc" id="svModeDesc">猛鬼宿舍玩法 · 教师限时开启 · 预约凭证入场</div></div>
+      <div><div class="bb-title">生存模式</div></div>
       <div class="bb-arrow">›</div>
     </div>
     <div id="noticeBanner" class="notice-banner" style="display:none">
@@ -614,7 +614,7 @@ body.detective-fs .detective-fs-bar{display:block}
       <div id="svConfigBox"></div>
       <button class="btn pink" id="svReserveBtn" onclick="svReserve()">📝 预约进入（领取凭证）</button>
       <div id="svCredentialBox"></div>
-      <div class="tip">玩法（教师限时场次 · 预约凭证入场 · 存活得积分）：预约领凭证（写明开场/结束时间/门槛/奖励，本场结束即作废）→ 到点凭券入场 → 选难度开始<b>波次塔防</b>。<b>金币只能靠答对题目获得</b>（答对 +60 金币，答错激怒一只猛鬼；不再靠睡觉或发电机产金）。用金币在 4×4 房间网格建造<b>电磁炮 / 发电机 / 冷凝塔</b>，可升级、拆除，加固/维修宿舍门，使用急冻 / 空袭 / 抢修 / 狂暴等道具，守住全部波次与床位即存活成功，获得本场奖励积分。</div>
+      <div class="tip">玩法：选难度开始<b>波次塔防</b>。<b>金币只能靠答对题目获得</b>（答对 +60 金币，答错激怒一只猛鬼；不再靠睡觉或发电机产金）。用金币在 4×4 房间网格建造<b>电磁炮 / 发电机 / 冷凝塔</b>，可升级、拆除，加固/维修宿舍门，使用急冻 / 空袭 / 抢修 / 狂暴等道具，守住全部波次与床位即存活成功，获得本场奖励积分。</div>
       <button class="btn gray small" style="margin-top:10px" onclick="showScreen('levelScreen')">返回主界面</button>
     </div>
     <div id="svArena" style="display:none">
@@ -707,11 +707,13 @@ body.detective-fs .detective-fs-bar{display:block}
 </div>
 
 
-<!-- 生存模式答题（得升级卡） -->
-<div class="modal" id="svQuizModal"><div class="modal-card">
+<!-- 生存模式答题（得金币） -->
+<div class="modal" id="svQuizModal"><div class="modal-card" style="position:relative">
   <button class="modal-close" onclick="svCloseQuiz()" title="关闭">✕</button>
-  <h2>📝 生存答题 · 赢升级卡</h2>
+  <div style="position:absolute;top:12px;left:12px;z-index:2"><button class="bb-qhelp" title="反馈这道题的问题" onclick="svOpenFeedback()">?</button></div>
+  <h2>📝 生存答题 · 赚金币</h2>
   <div class="sv-quiz-quote" id="svqQuestion"></div>
+  <img id="svqImage" alt="题干图片" loading="lazy" style="display:none;max-width:100%;max-height:220px;margin:8px auto;border-radius:8px" onerror="svImgFallback(this)">
   <div id="svqOptions"></div>
   <div id="svqResult" style="display:none;font-weight:900;margin-top:12px;font-size:14px"></div>
   <button class="btn small" id="svqSubmitBtn" style="display:none;margin-top:10px" onclick="svSubmitQuiz()">提交答案</button>
@@ -1185,6 +1187,35 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('本机存储空间不足'); } }
 };
+
+/* ===== 恶意答题检测：连续 5 题用时 < 7s 触发提示，二次触发后运气变差一万倍 ===== */
+const MALICE_FAST_SEC = 7, MALICE_STREAK = 5;
+let maliceStreak = 0;
+function maliceTriggers() { return Number(LS.get('pvz_malice_triggers', 0)) || 0; }
+function isLuckCursed() { return !!LS.get('pvz_luck_cursed', false); }
+function trackAnswerSpeed(secs) {
+  if (typeof secs !== 'number' || isNaN(secs) || secs < 0) return;
+  maliceStreak = secs < MALICE_FAST_SEC ? maliceStreak + 1 : 0;
+  if (maliceStreak < MALICE_STREAK) return;
+  maliceStreak = 0;
+  const n = maliceTriggers() + 1;
+  LS.set('pvz_malice_triggers', n);
+  if (n >= 2) LS.set('pvz_luck_cursed', true);
+  showMaliceAlert(n);
+}
+function showMaliceAlert(n) {
+  const cursed = n >= 2;
+  const old = document.getElementById('maliceAlert'); if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.innerHTML = '<div class="modal active" id="maliceAlert" style="z-index:20050"><div class="modal-card" style="max-width:440px;border:3px solid #d32f2f;text-align:center">' +
+    '<div style="font-size:46px">' + (cursed ? '😈' : '⚠️') + '</div>' +
+    '<h2 style="color:#c62828;margin:8px 0 14px">检测到恶意答题</h2>' +
+    '<div style="font-size:16px;font-weight:800;line-height:1.8;color:#3e2723">检测到恶意答题，如果二次触发该提示，你在游戏中的运气将变差一万倍</div>' +
+    (cursed ? '<div style="margin-top:12px;padding:10px;border-radius:8px;background:#ffebee;color:#b71c1c;font-weight:900">这是第二次触发，你的运气已经变差一万倍！</div>' : '') +
+    '<button class="btn" style="margin-top:18px" onclick="document.getElementById(\'maliceAlert\').remove()">我知道了</button>' +
+    '</div></div>';
+  document.body.appendChild(wrap.firstElementChild);
+}
 
 /* ===== 隐私同意 / 研究数据开关 =====
    只有明确选择“同意”后才向云端传输任何学习研究数据；
@@ -2123,6 +2154,7 @@ function submitAnswer() {
   const r = currentQ.answer || [];
   const correct = r.length === selectedOpts.size && r.every(i => selectedOpts.has(i));
   const secs = Math.round((Date.now() - quizStart) / 1000);
+  trackAnswerSpeed(secs);
   const opts = document.querySelectorAll('#quizOptions .option');
   r.forEach(i => { if (opts[i]) opts[i].classList.add('right'); }); // 正确答案标绿
   selectedOpts.forEach(i => { if (!r.includes(i) && opts[i]) opts[i].classList.add('wrong'); });
@@ -3326,7 +3358,7 @@ async function pkOpenHistory() {
   const me = getDeviceKey();
   try {
     const { data, error } = await sb.from('pk_rooms')
-      .select('*').or('(host_device.eq.' + me + ',guest_device.eq.' + me + ')')
+      .select('*').or('host_device.eq.' + me + ',guest_device.eq.' + me)
       .order('created_at', { ascending: false }).limit(50);
     if (error) throw error;
     const rows = data || [];
@@ -4744,19 +4776,22 @@ async function generateReview(i) {
   if (!g) return;
   try { await AssetLoader.ensure('lib_docx.js'); } catch (e) { toast('Word 组件加载失败，请检查网络', 'danger'); return; }
   if (!libsReady()) return;
-  const weak = weakPoints(g.rows);
-  const lvSummary = LEVEL_META.map((m, i) => m.name + ' ' + g.rows.filter(r => String(r.level) === String(i + 1)).length + ' 道').join('，');
-  const pkCount = g.rows.filter(r => String(r.level) === '0').length;
+  // 恶意答题规则：答错且用时 < 7 秒的题目不放入发给学生的错题回顾，仅在老师端留存记录
+  const excluded = g.rows.filter(x => Number(x.time_spent) < MALICE_FAST_SEC);
+  const rows = g.rows.filter(x => !(Number(x.time_spent) < MALICE_FAST_SEC));
+  const weak = weakPoints(rows);
+  const lvSummary = LEVEL_META.map((m, i) => m.name + ' ' + rows.filter(r => String(r.level) === String(i + 1)).length + ' 道').join('，');
+  const pkCount = rows.filter(r => String(r.level) === '0').length;
   const children = [
     dp('学生：' + g.name + '　昵称：' + (g.nickname || '—') + '　班级：' + (g.className || '—'), { size: 22 }),
-    dp('生成时间：' + new Date().toLocaleString('zh-CN') + '　累计错题：' + g.rows.length + ' 道（' + lvSummary + (pkCount ? '，PK ' + pkCount + ' 道' : '') + '）', { size: 20, color: '666666', after: 200 }),
+    dp('生成时间：' + new Date().toLocaleString('zh-CN') + '　累计错题：' + rows.length + ' 道（' + lvSummary + (pkCount ? '，PK ' + pkCount + ' 道' : '') + '）', { size: 20, color: '666666', after: 200 }),
     dp('一、薄弱知识点分析', { bold: true, size: 26, color: '1565C0', after: 100 }),
     dp(weak.length ? weak.map(w => '· ' + w[0] + '：错 ' + w[1] + ' 道').join('\n') : '· 暂无明显薄弱点', { size: 21, after: 120 }),
     dp('二、针对性复习建议', { bold: true, size: 26, color: '1565C0', after: 100 })
   ];
   weak.forEach(w => children.push(dp('【' + w[0] + '】' + adviceFor(w[0]), { size: 20, after: 80 })));
   children.push(dp('三、错题回顾', { bold: true, size: 26, color: '1565C0', after: 100 }));
-  g.rows.forEach((x, n) => {
+  rows.forEach((x, n) => {
     children.push(dp((n + 1) + '. [' + levelName(x.level) + ' · ' + (x.knowledge || '综合物理') + '] ' + (x.question_text || ''), { bold: true, size: 21, after: 60 }));
     (x.options || []).forEach((o, j) => children.push(dp(String.fromCharCode(65 + j) + '. ' + o, { size: 19, after: 30 })));
     children.push(dp('正确答案：' + (x.correct_answer || '—') + '　我的用时：' + (x.time_spent || 0) + '秒　题目编号：' + (x.question_id || '—'), { size: 19, color: 'C62828', after: 160 }));
@@ -4771,12 +4806,12 @@ async function generateReview(i) {
       await sb.from('student_reviews').insert({
         student_name: g.name, student_nickname: g.nickname || '',
         student_class: g.className || '', file_name: fileName,
-        docx_base64: b64, summary: '累计错题 ' + g.rows.length + ' 道，薄弱点：' + weak.map(w => w[0]).join('、'),
+        docx_base64: b64, summary: '累计错题 ' + rows.length + ' 道，薄弱点：' + weak.map(w => w[0]).join('、'),
         weak_points: weak.map(w => w[0] + '×' + w[1]).join('、')
       });
       document.getElementById('sentBadge' + i).innerHTML = '<span class="sent-badge">✅ 已发送到学生端</span>';
     }
-    toast('已生成 Word 并发送到学生端');
+    toast('已生成 Word 并发送到学生端' + (excluded.length ? '（' + excluded.length + ' 道 7 秒内答错题仅在老师端留存）' : ''));
   } catch (e) { toast('生成失败：' + e.message, 'danger'); }
 }
 
@@ -4884,7 +4919,11 @@ function svResetUI() {
   if (arena) arena.style.display = 'none';
   if (result) result.style.display = 'none';
 }
-function openSurvival() { showScreen('survivalScreen'); svResetUI(); svLoadMyStatus(); }
+function openSurvival() {
+  showScreen('survivalScreen'); svResetUI(); svLoadMyStatus();
+  // 后台预热总题库，生存答题将融合 10.21 题库 + 总题库
+  if (typeof AssetLoader !== 'undefined') AssetLoader.ensure('total_questions.js').catch(function () {});
+}
 function svCfgFromServer(c) {
   if (!c) return null;
   const startAt = new Date(c.start_at).getTime();
@@ -4919,20 +4958,13 @@ async function svLoadMyStatus() {
       box.innerHTML = '<div class="tip" style="color:#ffe0a0">🏰 老师还没有发布生存模式场次。发布后这里会显示开启时间、各阶段时刻、晚数与存活奖励。</div>';
     } else {
       const c = svCfgFromServer(cfg);
-      const minTip = c.minPoints > 0
-        ? '<br><span style="color:#c62828;font-weight:800">🔒 参与门槛：积分需 ≥ ' + c.minPoints + ' 分（你当前 ' + (Number(myPoints) || 0) + ' 分），不足者预约不发放凭证。</span>'
-        : '';
-      const startedTip = Date.now() >= c.startAt
-        ? '<br><span style="color:#c62828;font-weight:800">⏰ 本场已开始，预约已截止，只能预约尚未开始的场次；请等待老师发布下一场。</span>'
-        : '';
       box.innerHTML =
         '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0">' +
           '<div class="sv-stat"><div class="n">' + svFmtTime(cfg.start_at) + '</div><div class="l">开启时间</div></div>' +
           '<div class="sv-stat"><div class="n">' + svFmtTime(c.expiresAt) + '</div><div class="l">结束时间</div></div>' +
           '<div class="sv-stat"><div class="n">' + (cfg.nights || 0) + '</div><div class="l">共几晚</div></div>' +
           '<div class="sv-stat"><div class="n">' + (cfg.reward || 0) + ' 分</div><div class="l">存活奖励</div></div>' +
-        '</div>' +
-        '<div class="tip" style="line-height:1.9">统一时间轴（按教师端时间，全员一致）：<br>' + svTimelineText(c) + '<br>本场结束 / 凭证过期：<b>' + svFmtTime(c.expiresAt) + '</b>（结束后凭证作废）。存活全部夜晚即可获得奖励积分。<br>预约规则：仅在教师规定场次<b>开始前</b>可预约，开始后不可预约。' + minTip + startedTip + '</div>';
+        '</div>';
     }
   }
   const hasCode = mine && mine.code;
@@ -4943,9 +4975,7 @@ async function svLoadMyStatus() {
   if (reserveBtn) reserveBtn.style.display = canReserve ? 'inline-block' : 'none';
   if (credBox) {
     if (!hasCode) {
-      credBox.innerHTML = !published ? '' : (started
-        ? '<div class="tip" style="color:#ffab91">⏰ 本场已开始，预约已截止，不能预约；请等待老师发布下一场。</div>'
-        : '<div class="tip">你还没有预约，点击下方按钮领取凭证。</div>');
+      credBox.innerHTML = '';
     } else {
       const timeOk = !mc.startAt || Date.now() >= mc.startAt - 10 * 60000;
       const status = mc.voided || expired ? '⌛ 凭证已作废' : (mc.survived === true ? '✅ 已成功存活' : (mc.survived === false ? '💀 本场未存活' : (mc.entered ? '🎮 已入场' : (mc.checkedIn ? '✅ 已核销' : '📌 已预约'))));
@@ -4962,8 +4992,6 @@ async function svLoadMyStatus() {
             (mc.minPoints > 0 ? '<div><span>参与门槛</span><b>≥ ' + mc.minPoints + ' 分</b></div>' : '') +
             '<div><span>当前状态</span><b>' + status + '</b></div>' +
           '</div>' +
-          '<div class="sv-ticket-note">统一时间轴：' + svTimelineText(mc) + '</div>' +
-          '<div class="sv-ticket-note">凭证在本场游戏结束后作废；请妥善保存凭证号，到点凭券入场。</div>' +
         '</div>' +
         (mc.voided || expired || mc.survived === false || mc.survived === true
           ? '<button class="btn gray small" onclick="svLoadMyStatus()">🔄 刷新状态</button>'
@@ -5082,10 +5110,10 @@ var SVGameCore = (function () {
 
   /* ---- 难度 ---- */
   var DIFFS = [
-    { id: 'easy',   name: '轻松', desc: '新手试玩 · 鬼少钱多', waves: 10, hpM: 0.75, cntM: 0.80, dmgM: 0.75, goldM: 1.35, startGold: 0, bedHp: 3000, tint: '#5ad17a' },
-    { id: 'normal', name: '普通', desc: '标准挑战 · 推荐',     waves: 12, hpM: 1.00, cntM: 1.00, dmgM: 1.00, goldM: 1.00, startGold: 0, bedHp: 2600, tint: '#5ad1ff' },
-    { id: 'hard',   name: '困难', desc: '手忙脚乱 · 钱变少',   waves: 14, hpM: 1.35, cntM: 1.20, dmgM: 1.25, goldM: 0.85, startGold: 0, bedHp: 2200, tint: '#ffa552' },
-    { id: 'hell',   name: '噩梦', desc: '鬼潮地狱 · 慎入',     waves: 14, hpM: 1.50, cntM: 1.25, dmgM: 1.35, goldM: 0.78, startGold: 0, bedHp: 2000, tint: '#ff5d7a' }
+    { id: 'easy',   name: '轻松', desc: '新手试玩 · 金币 ×1.0', waves: 10, hpM: 0.75, cntM: 0.80, dmgM: 0.75, goldM: 1.0, startGold: 0, bedHp: 3000, tint: '#5ad17a' },
+    { id: 'normal', name: '普通', desc: '标准挑战 · 金币 ×1.3', waves: 12, hpM: 1.00, cntM: 1.00, dmgM: 1.00, goldM: 1.3, startGold: 0, bedHp: 2600, tint: '#5ad1ff' },
+    { id: 'hard',   name: '困难', desc: '高阶挑战 · 金币 ×1.6', waves: 14, hpM: 1.35, cntM: 1.20, dmgM: 1.25, goldM: 1.6, startGold: 0, bedHp: 2200, tint: '#ffa552' },
+    { id: 'hell',   name: '噩梦', desc: '鬼潮地狱 · 金币 ×2.0', waves: 14, hpM: 1.50, cntM: 1.25, dmgM: 1.35, goldM: 2.0, startGold: 0, bedHp: 2000, tint: '#ff5d7a' }
   ];
 
   /* ---- 道具 ---- */
@@ -5948,11 +5976,13 @@ var SVGameCore = (function () {
       G.btns = list; return;
     }
     if (G.scene === 'diff') {
+      var maxDiff = (typeof svMaxDiff === 'function') ? svMaxDiff() : DIFFS.length - 1;
       for (i = 0; i < DIFFS.length; i++) {
         var d = DIFFS[i];
-        var b = mk('diff_' + i, d.name, d.desc, true, 'gray', null);
+        var unlocked = i <= maxDiff;
+        var b = mk('diff_' + i, unlocked ? d.name : ('🔒 ' + d.name), unlocked ? d.desc : '成功存活并拿到积分奖励后解锁', unlocked, 'gray', null);
         b.x = 50 + (i % 2) * 320; b.y = 470 + ((i / 2) | 0) * 200; b.w = 300; b.h = 170;
-        b.tint = d.tint;
+        b.tint = d.tint; b.locked = !unlocked;
         list.push(b);
       }
       var back = mk('back', '返回', '', true, 'gray', null);
@@ -6094,7 +6124,11 @@ var SVGameCore = (function () {
       else startPlay(G.diffIdx, false);
       return;
     }
-    if (id.indexOf('diff_') === 0) { startPlay(parseInt(id.slice(5), 10) || 0, false); return; }
+    if (id.indexOf('diff_') === 0) {
+      var di = parseInt(id.slice(5), 10) || 0;
+      if (di > (typeof svMaxDiff === 'function' ? svMaxDiff() : 3)) { tip('请先成功存活并拿到积分奖励，再解锁更高难度'); sfx('deny'); return; }
+      startPlay(di, false); return;
+    }
     if (id === 'net') {
       NET.step = 'menu'; NET.err = ''; G.scene = 'net';
       if (!A.request) NET.err = '当前环境不支持联网（请用 server.js 打开）';
@@ -6841,11 +6875,15 @@ var SVGameCore = (function () {
   }
 
   function grantQuizGold(n) {
-    if (!G || G.scene !== 'play') return;
+    if (!G || G.scene !== 'play') return 0;
     n = Math.max(0, Math.floor(n || 0));
+    // 难度越高，答对题目获得的金币越多（金币唯一来源仍是答对题目）
+    const mult = (G.diff && G.diff.goldM) ? G.diff.goldM : 1;
+    n = Math.round(n * mult);
     G.gold += n;
     float(VW / 2, 620, '+' + n + ' 金币', '#ffd85a', 34);
     sfx('coin'); lastKey = '';
+    return n;
   }
   function aggroGhost() {
     if (!G || G.scene !== 'play') return;
@@ -6868,6 +6906,22 @@ var SVGameCore = (function () {
 /* ================= 生存模式适配层（保留教师场次 / 凭证 / 门槛 / 奖励） ================= */
 const SV_QUIZ_GOLD = 60;
 let svTowerRaf = 0;
+/* 难度阶梯：新玩家首次只能选「轻松」，成功存活并拿到积分奖励后解锁下一档 */
+function svMaxDiff() { const v = Number(LS.get('pvz_sv_diff_max', 0)); return Math.max(0, Math.min(3, isNaN(v) ? 0 : v)); }
+function svUnlockNextDiff(playedIdx) {
+  const next = Math.min(3, Math.max(svMaxDiff(), (Number(playedIdx) || 0) + 1));
+  LS.set('pvz_sv_diff_max', next);
+  return next;
+}
+/* 生存答题已答对题目集合：答对后不再重复出现（按题目文本去重，本地持久化） */
+function svQKey(q) { return (q && q.q) ? String(q.q).slice(0, 160) : ''; }
+function svCorrectSet() { return new Set(LS.get('pvz_sv_correct_q', [])); }
+function svIsCorrectDone(q) { const k = svQKey(q); return !!k && svCorrectSet().has(k); }
+function svMarkCorrect(q) {
+  const k = svQKey(q); if (!k) return;
+  const s = svCorrectSet(); s.add(k);
+  const arr = Array.from(s); LS.set('pvz_sv_correct_q', arr.length > 12000 ? arr.slice(-12000) : arr);
+}
 function svDetachKeys() { /* 塔防由 Canvas 引擎接管，无需键盘监听 */ }
 
 function svUpdateStatus() {
@@ -6952,23 +7006,82 @@ function svBeginGame(res) {
 }
 
 /* ---------- 做题（金币唯一来源） ---------- */
+function svPool() {
+  // 生存题库 = 10.21 题库 + 总题库（去重），不局限于 10.21
+  const seen = new Set(), out = [];
+  const add = arr => (arr || []).forEach(q => {
+    if (!q || !q.q) return;
+    const k = svQKey(q); if (!k || seen.has(k)) return;
+    seen.add(k); out.push(q);
+  });
+  add(typeof ALL_QUESTIONS !== 'undefined' ? ALL_QUESTIONS : []);
+  add(typeof TOTAL_ALL_QUESTIONS !== 'undefined' ? TOTAL_ALL_QUESTIONS : []);
+  return out;
+}
+function svImgFallback(el) {
+  if (!el || el.dataset.failed) return;
+  el.dataset.failed = '1'; el.style.display = 'none';
+  const tip = document.createElement('div');
+  tip.style.cssText = 'font-size:12px;color:#888;text-align:center;padding:6px';
+  tip.textContent = '🖼️ 图片暂未加载（可点左上角 ? 反馈）';
+  if (el.parentNode) el.parentNode.insertBefore(tip, el.nextSibling);
+}
 function svOpenQuiz() {
   if (!sv || sv.ended) { toast('现在不能答题', 'warn'); return; }
   if (sv.quizOpen) return;
   const st = SVGameCore && SVGameCore.getState ? SVGameCore.getState() : null;
   if (!st || st.scene !== 'play') { toast('请先选择难度并开始游戏', 'warn'); return; }
-  const pool = (typeof ALL_QUESTIONS !== 'undefined' && ALL_QUESTIONS.length) ? ALL_QUESTIONS : [];
+  let pool = svPool();
   if (!pool.length) { toast('题库为空', 'warn'); return; }
-  const q = pool[Math.floor(Math.random() * pool.length)];
-  sv.quizOpen = true; sv.quizQ = q; sv.quizAns = new Set(); sv.quizJudged = false;
+  // 已答对过的题目不再重复出现；若全部答对则清空本轮记录重新出题
+  let fresh = pool.filter(q => !svIsCorrectDone(q));
+  if (!fresh.length) { LS.set('pvz_sv_correct_q', []); fresh = pool; }
+  const q = fresh[Math.floor(Math.random() * fresh.length)];
+  sv.quizOpen = true; sv.quizQ = q; sv.quizAns = new Set(); sv.quizJudged = false; sv.quizStart = Date.now();
   document.getElementById('svqQuestion').textContent = q.q;
+  const img = document.getElementById('svqImage');
+  const src = qImgSrc(q);
+  if (img) { img.dataset.failed = ''; if (src) { img.src = src; img.style.display = 'block'; } else { img.style.display = 'none'; } }
   document.getElementById('svqResult').style.display = 'none';
-  document.getElementById('svqOptions').innerHTML = (q.options || []).map((o, i) =>
-    '<button class="option" id="svq' + i + '" onclick="svPickOpt(' + i + ', ' + (!!q.multi) + ')">' +
-    String.fromCharCode(65 + i) + '. ' + escapeHTML(o) + '</button>').join('');
+  document.getElementById('svqOptions').innerHTML = (q.options || []).map((o, i) => {
+    const oi = (q.optImages && q.optImages[i]) ? qImgSrc({ image: q.optImages[i] }) : '';
+    return '<button class="option" id="svq' + i + '" onclick="svPickOpt(' + i + ', ' + (!!q.multi) + ')">' +
+      String.fromCharCode(65 + i) + '. ' + escapeHTML(o) +
+      (oi ? '<img src="' + escapeHTML(oi) + '" alt="选项图" loading="lazy" style="display:block;max-width:100%;max-height:160px;margin:6px auto;border-radius:6px" onerror="svImgFallback(this)">' : '') +
+      '</button>';
+  }).join('');
   const submitBtn = document.getElementById('svqSubmitBtn');
   if (submitBtn) submitBtn.style.display = q.multi ? 'inline-block' : 'none';
   document.getElementById('svQuizModal').classList.add('active');
+}
+/* 生存答题左上角问号：反馈题目图片/题干等问题（复用教师端 blindbox_feedback 表） */
+function svOpenFeedback() {
+  const q = sv && sv.quizQ;
+  const old = document.getElementById('svFbMask'); if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.innerHTML = '<div class="bb-modal-mask" id="svFbMask"><div class="bb-modal" style="max-width:440px">' +
+    '<h3 style="margin:0 0 6px">❓ 反馈这道题的问题</h3>' +
+    '<div class="bb-hint">题目：' + escapeHTML(q ? String(q.q || '').slice(0, 80) : '') + '</div>' +
+    '<textarea class="bb-ta" id="svFbText" placeholder="例如：图片加载不出来 / 题干有错别字 / 答案可能有误"></textarea>' +
+    '<div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end">' +
+    '<button class="btn gray small" onclick="document.getElementById(\'svFbMask\').remove()">取消</button>' +
+    '<button class="btn small" onclick="svSubmitFeedback()">提交给老师</button>' +
+    '</div></div></div>';
+  document.body.appendChild(wrap.firstElementChild);
+}
+async function svSubmitFeedback() {
+  const el = document.getElementById('svFbText'); if (!el) return;
+  const txt = (el.value || '').trim();
+  if (!txt) { toast('请填写反馈内容', 'warn'); return; }
+  const q = sv && sv.quizQ, id = identity || {};
+  if (sb) {
+    try { await sb.from('blindbox_feedback').insert({
+      device_key: getDeviceKey(), nickname: id.nickname || '', real_name: id.realName || '',
+      level: 0, question_no: 0, question_q: q ? q.q : '', kp: q ? q.kp : '', content: '【生存模式】' + txt
+    }); } catch (e) { console.warn('生存反馈提交失败', e); }
+  }
+  const m = document.getElementById('svFbMask'); if (m) m.remove();
+  toast('✅ 已反馈给老师，感谢你的认真！');
 }
 function svPickOpt(i, multi) {
   if (!sv || !sv.quizQ || sv.quizJudged) return;
@@ -6987,6 +7100,8 @@ function svJudgeQuiz(sel) {
   sv.quizJudged = true;
   const q = sv.quizQ, right = q.answer || [];
   const correct = right.length === sel.size && right.every(i => sel.has(i));
+  trackAnswerSpeed(Math.round((Date.now() - (sv.quizStart || Date.now())) / 1000));
+  if (correct) svMarkCorrect(q);
   try { recordAttempt(q, correct); } catch (e) {}
   right.forEach(i => { const el = document.getElementById('svq' + i); if (el) el.classList.add('right'); });
   sel.forEach(i => { if (!right.includes(i)) { const el = document.getElementById('svq' + i); if (el) el.classList.add('wrong'); } });
@@ -6995,9 +7110,9 @@ function svJudgeQuiz(sel) {
   const submitBtn = document.getElementById('svqSubmitBtn');
   if (submitBtn) submitBtn.style.display = 'none';
   if (correct) {
-    if (SVGameCore && SVGameCore.grantQuizGold) SVGameCore.grantQuizGold(SV_QUIZ_GOLD);
+    const got = (SVGameCore && SVGameCore.grantQuizGold) ? SVGameCore.grantQuizGold(SV_QUIZ_GOLD) : SV_QUIZ_GOLD;
     res.style.color = '#2e7d32';
-    res.textContent = '✅ 答对了！获得 ' + SV_QUIZ_GOLD + ' 金币，快去建造防线！';
+    res.textContent = '✅ 答对了！获得 ' + (got || SV_QUIZ_GOLD) + ' 金币，快去建造防线！';
     try { Audio8.playSfx('correct'); } catch (e) {}
     setTimeout(svCloseQuiz, 900);
   } else {
@@ -7045,7 +7160,13 @@ async function svAward() {
     const r = await sb.rpc('survival_award', { p_device: getDeviceKey(), p_code: sv.code });
     if (r.error) throw r.error;
     const d = r.data;
-    if (d && d.ok) { toast('🎉 已到账 ' + (d.reward || sv.reward) + ' 积分！'); await refreshPoints(true); }
+    if (d && d.ok) {
+      const st = SVGameCore && SVGameCore.getState ? SVGameCore.getState() : null;
+      const unlocked = svUnlockNextDiff(st ? st.diffIdx : 0);
+      const dn = ['轻松', '普通', '困难', '噩梦'][unlocked] || '';
+      toast('🎉 已到账 ' + (d.reward || sv.reward) + ' 积分！' + (unlocked > (st ? st.diffIdx : 0) ? ' 已解锁「' + dn + '」难度' : ''));
+      await refreshPoints(true);
+    }
     else toast((d && d.msg) || '奖励发放失败，请联系老师', 'warn');
   } catch (e) { console.warn(e); toast('奖励发放失败：' + e.message, 'danger'); }
 }
@@ -7262,7 +7383,7 @@ window.onload = async function () {
   var BB = {
     level: 0, boxes: [], opened: 0, correct: 0, wrong: 0,
     curBox: -1, curQ: null, excluded: {}, judge: false, sel: {},
-    weights: {}, running: false, busy: false
+    weights: {}, running: false, busy: false, replay: false, qStart: 0
   };
   /* 图片加载失败兜底：替换为清晰提示，避免破图 */
   function imgFallback(el) {
@@ -7484,8 +7605,10 @@ window.onload = async function () {
   function startLevelReal(lv) {
     var meta = levelMeta()[lv - 1];
     if (!meta) { bbToast('关卡数据未加载', 'warn'); return; }
+    var doneMap = LSGet('pvz_bb_level_done', {});
     BB.level = lv; BB.opened = 0; BB.correct = 0; BB.wrong = 0;
     BB.excluded = {}; BB.busy = false; BB.running = true;
+    BB.replay = !!doneMap[lv]; // 已通过关卡重玩：除积分外奖品全部换成空盲盒
     BB.boxes = [];
     for (var i = 0; i < BOX_COUNT; i++) BB.boxes.push({ no: i + 1, opened: false, failed: false, prize: null });
     loadWeights(lv);
@@ -7563,7 +7686,7 @@ window.onload = async function () {
       '</div></div>';
     var old = $('bbQMask'); if (old) old.remove();
     var wrap = document.createElement('div'); wrap.innerHTML = html; document.body.appendChild(wrap.firstElementChild);
-    BB.multi = multi; BB.answerSet = ans.map(Number);
+    BB.multi = multi; BB.answerSet = ans.map(Number); BB.qStart = Date.now();
   }
   function pickOpt(i) {
     if (BB.judge) return;
@@ -7584,6 +7707,7 @@ window.onload = async function () {
     var picked = Object.keys(BB.sel).filter(function (k) { return BB.sel[k]; }).map(Number).sort(function (a, b) { return a - b; });
     if (!picked.length) { bbToast('请选择答案', 'warn'); return; }
     BB.judge = true;
+    if (typeof trackAnswerSpeed === 'function') trackAnswerSpeed(Math.round((Date.now() - (BB.qStart || Date.now())) / 1000));
     var correct = picked.length === BB.answerSet.length && picked.every(function (v, i) { return v === BB.answerSet[i]; });
     document.querySelectorAll('#bbOpts .bb-opt').forEach(function (e) {
       var i = Number(e.dataset.i);
@@ -7645,8 +7769,12 @@ window.onload = async function () {
 
   /* ---------------- 步骤 6：抽奖 + 13 种奖品效果 ---------------- */
   function rollPrize() {
-    var r = Math.random(), acc = 0;
-    for (var i = 0; i < PRIZES.length; i++) { acc += PRIZES[i].p; if (r <= acc) return PRIZES[i]; }
+    var r = Math.random(), acc = 0, tot = 0, i;
+    // 二次恶意答题触发后：非「空箱子」奖品权重全部除以 10000，其余归空箱（运气变差一万倍）
+    var cursed = (typeof isLuckCursed === 'function') && isLuckCursed();
+    var ps = PRIZES.map(function (p) { return (cursed && p.code !== 'empty') ? p.p / 10000 : p.p; });
+    for (i = 0; i < ps.length; i++) tot += ps[i];
+    for (i = 0; i < ps.length; i++) { acc += ps[i] / tot; if (r <= acc) return PRIZES[i]; }
     return PRIZES[PRIZES.length - 1];
   }
 
@@ -7669,6 +7797,10 @@ window.onload = async function () {
     BB.busy = true;
     var q = BB.curQ;
     var prize = rollPrize();
+    // 重玩已通过关卡：除积分奖励外，其他奖品（含道具/卡牌/试炼/奶娃/吓人的鬼等）全部换成空盲盒；道具仅首次通过时可入包
+    if (BB.replay && prize.kind !== 'point') {
+      for (var pi = 0; pi < PRIZES.length; pi++) { if (PRIZES[pi].code === 'empty') { prize = PRIZES[pi]; break; } }
+    }
     b.opened = true; b.prize = prize; BB.opened++;
     var mask = $('bbQMask'); if (mask) mask.remove();
     renderBoxes();
@@ -7807,14 +7939,29 @@ window.onload = async function () {
   }
 
   function showNaiwaLaugh() {
-    var html = '<div class="bb-naiwa-mask" id="bbNaiwaMask" onclick="this.remove()">' +
-      '<img class="bb-naiwa-img" src="images/naiwa_laugh_belly1.webp" alt="奶娃大笑">' +
-      '<div style="font-size:24px;font-weight:900;color:#b45309;margin-top:14px">🐣 一只奶娃大笑 5 秒后消失～</div></div>';
-    var wrap = document.createElement('div'); wrap.innerHTML = html; document.body.appendChild(wrap.firstElementChild);
-    try {
-      var a = new Audio('images/naiwa_laugh.wav'); a.volume = 0.7; a.play().catch(function () {});
-    } catch (e) {}
-    setTimeout(function () { var m = $('bbNaiwaMask'); if (m) m.remove(); }, 5000);
+    // 调用奶娃宠物卡的大笑形象（NAIWA_IMG.belly，data URI 内联，零破图）与笑声
+    var start = function () {
+      var src = (typeof cpSrc === 'function' && typeof NAIWA_IMG !== 'undefined')
+        ? cpSrc(NAIWA_IMG.belly[0]) : 'images/cp_cheer_00.webp';
+      var old = $('bbNaiwaMask'); if (old) old.remove();
+      var html = '<div class="bb-naiwa-mask" id="bbNaiwaMask" onclick="this.remove()">' +
+        '<img class="bb-naiwa-img" id="bbNaiwaImg" src="' + esc(src) + '" alt="奶娃大笑"></div>';
+      var wrap = document.createElement('div'); wrap.innerHTML = html; document.body.appendChild(wrap.firstElementChild);
+      // 宠物卡大笑两帧交替，营造捧腹大笑效果
+      var frames = (typeof NAIWA_IMG !== 'undefined' && NAIWA_IMG.belly)
+        ? NAIWA_IMG.belly.map(function (p) { return typeof cpSrc === 'function' ? cpSrc(p) : p; }) : [src];
+      var fi = 0;
+      var timer = setInterval(function () {
+        fi = (fi + 1) % frames.length;
+        var im = $('bbNaiwaImg'); if (im) im.src = frames[fi];
+      }, 480);
+      if (typeof naiwaSound === 'function') naiwaSound('laugh');
+      else { try { var a = new Audio(typeof cpSrc === 'function' ? cpSrc('images/naiwa_laugh.wav') : 'images/naiwa_laugh.wav'); a.volume = 0.7; a.play().catch(function () {}); } catch (e) {} }
+      setTimeout(function () { clearInterval(timer); var m = $('bbNaiwaMask'); if (m) m.remove(); }, 5000);
+    };
+    if (typeof AssetLoader !== 'undefined' && typeof CP_DATA !== 'undefined' && !CP_DATA['cp_cheer_00.webp']) {
+      AssetLoader.ensure('cp_data.js').then(start).catch(start);
+    } else start();
   }
   function playTone(freq, dur, type) {
     try {
