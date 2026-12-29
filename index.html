@@ -7264,6 +7264,15 @@ window.onload = async function () {
     curBox: -1, curQ: null, excluded: {}, judge: false, sel: {},
     weights: {}, running: false, busy: false
   };
+  /* 图片加载失败兜底：替换为清晰提示，避免破图 */
+  function imgFallback(el) {
+    if (!el || el.dataset.failed) return;
+    el.dataset.failed = '1';
+    var ph = document.createElement('span');
+    ph.className = 'bb-img-fail';
+    ph.textContent = '🖼️ 图片暂未加载（可点左上角 ? 反馈）';
+    if (el.parentNode) el.parentNode.replaceChild(ph, el);
+  }
   var BOX_COUNT = 20;
 
   function $(id) { return document.getElementById(id); }
@@ -7307,6 +7316,9 @@ window.onload = async function () {
     '.bb-box.b2{background:linear-gradient(150deg,#ffa8d2,#ec4899);border-color:#c02678;box-shadow:0 5px 0 #9d1e60}',
     '.bb-box.b3{background:linear-gradient(150deg,#a5d8ff,#3b82f6);border-color:#1d4ed8;box-shadow:0 5px 0 #1e40af}',
     '.bb-box.opened{background:#e8e0d0;border-color:#c4b79f;box-shadow:none;cursor:default;opacity:.72;transform:none}',
+    '.bb-box.failed{background:linear-gradient(150deg,#ff9a9a,#e05252);border-color:#b71c1c;box-shadow:0 5px 0 #8e1515;cursor:not-allowed;opacity:.92}',
+    '.bb-box.failed:hover{transform:none}',
+    '.bb-box .fail-txt{font-size:11px;font-weight:800;color:#fff;margin-top:2px;text-shadow:0 1px 2px #0005}',
     '.bb-box .idx{position:absolute;top:4px;left:6px;font-size:10px;font-weight:900;color:#fff;text-shadow:0 1px 2px #0006}',
     '.bb-box .got{font-size:11px;font-weight:800;color:#5a3a10;margin-top:2px;text-align:center;line-height:1.15}',
     '.bb-shake{animation:bbShake .45s ease}',
@@ -7319,6 +7331,7 @@ window.onload = async function () {
     '.bb-kp{font-size:11px;color:#888;background:#f3eee2;border-radius:10px;padding:2px 8px;margin-left:auto}',
     '.bb-stem{font-size:15px;font-weight:700;color:#2a2118;line-height:1.6;margin-bottom:10px;white-space:pre-wrap}',
     '.bb-qimg{max-width:100%;max-height:220px;display:block;margin:8px auto;border-radius:8px}',
+    '.bb-img-fail{display:inline-block;padding:6px 12px;border:2px dashed #d9534f;border-radius:8px;color:#c0392b;background:#fff5f5;font-size:12px;margin:6px auto}',
     '.bb-opt{display:flex;align-items:flex-start;gap:8px;border:2px solid #e5dcc9;border-radius:12px;padding:9px 11px;margin:7px 0;cursor:pointer;background:#fff;transition:.12s;font-size:14px;line-height:1.45}',
     '.bb-opt:hover{border-color:#f0a04b;background:#fff9ee}',
     '.bb-opt.sel{border-color:#e0823f;background:#fff1dc}',
@@ -7474,7 +7487,7 @@ window.onload = async function () {
     BB.level = lv; BB.opened = 0; BB.correct = 0; BB.wrong = 0;
     BB.excluded = {}; BB.busy = false; BB.running = true;
     BB.boxes = [];
-    for (var i = 0; i < BOX_COUNT; i++) BB.boxes.push({ no: i + 1, opened: false, prize: null });
+    for (var i = 0; i < BOX_COUNT; i++) BB.boxes.push({ no: i + 1, opened: false, failed: false, prize: null });
     loadWeights(lv);
     if (!$('bbPlayScreen')) {
       var d = document.createElement('div');
@@ -7495,12 +7508,14 @@ window.onload = async function () {
     syncProgress();
   }
   function renderBoxes() {
-    $('bbPlayStat').innerHTML = '任选盲盒打开（已开 <b>' + BB.opened + '</b> / ' + BOX_COUNT + '） · 答对 <b style="color:#2e9e5b">' + BB.correct + '</b> · 答错 <b style="color:#d9534f">' + BB.wrong + '</b> · 答错后同知识点题目概率提升';
+    var failedCnt = BB.boxes.filter(function (b) { return b.failed; }).length;
+    $('bbPlayStat').innerHTML = '任选盲盒打开（已开 <b>' + BB.opened + '</b> / ' + BOX_COUNT + '） · 答对 <b style="color:#2e9e5b">' + BB.correct + '</b> · 答错 <b style="color:#d9534f">' + BB.wrong + '</b>（<b>' + failedCnt + '</b> 个盒子标红不可开） · 答错后同知识点题目概率提升';
     $('bbBoxGrid').innerHTML = BB.boxes.map(function (b) {
-      var cls = 'bb-box b' + ((b.no % 3) + 1) + (b.opened ? ' opened' : '');
+      var cls = 'bb-box b' + ((b.no % 3) + 1) + (b.opened ? ' opened' : '') + (b.failed ? ' failed' : '');
       return '<div class="' + cls + '" onclick="BB.tapBox(' + (b.no - 1) + ')">' +
         '<span class="idx">' + b.no + '</span>' +
-        (b.opened ? '<div style="font-size:26px">' + (b.prize ? b.prize.icon : '📦') + '</div><div class="got">' + esc(b.prize ? b.prize.name : '') + '</div>'
+        (b.failed ? '<div style="font-size:26px">❌</div><div class="fail-txt">答错不可开</div>'
+                  : b.opened ? '<div style="font-size:26px">' + (b.prize ? b.prize.icon : '📦') + '</div><div class="got">' + esc(b.prize ? b.prize.name : '') + '</div>'
                   : '<div>🎁</div>') +
         '</div>';
     }).join('');
@@ -7510,6 +7525,7 @@ window.onload = async function () {
     if (BB.busy) return;
     var b = BB.boxes[idx];
     if (!b || b.opened) return;
+    if (b.failed) { bbToast('这个盲盒因答错已标红，不能打开', 'warn'); return; }
     BB.curBox = idx;
     var q = pickQuestion(BB.level);
     if (!q) { bbToast('本关暂无题目', 'warn'); return; }
@@ -7534,12 +7550,12 @@ window.onload = async function () {
       (q.kp ? '<span class="bb-kp">' + esc(q.kp) + '</span>' : '') +
       '</div>' +
       '<div class="bb-stem">' + esc(q.q) + '</div>' +
-      (q.image ? '<img class="bb-qimg" src="' + esc(imgURL(q.image)) + '" alt="题干图片" loading="lazy">' : '') +
+      (q.image ? '<img class="bb-qimg" src="' + esc(imgURL(q.image)) + '" alt="题干图片" loading="lazy" onerror="BB.imgFallback(this)">' : '') +
       '<div id="bbOpts">' + (q.options || []).map(function (o, i) {
         var oi = q.optImages && q.optImages[i];
         return '<div class="bb-opt" data-i="' + i + '" onclick="BB.pickOpt(' + i + ')">' +
           '<span class="lbl">' + 'ABCD'[i] + '.</span>' +
-          '<span>' + esc(o) + (oi ? '<img class="bb-optimg" src="' + esc(imgURL(oi)) + '" alt="选项图" loading="lazy">' : '') + '</span>' +
+          '<span>' + esc(o) + (oi ? '<img class="bb-optimg" src="' + esc(imgURL(oi)) + '" alt="选项图" loading="lazy" onerror="BB.imgFallback(this)">' : '') + '</span>' +
           '</div>';
       }).join('') + '</div>' +
       (multi ? '<button class="btn" style="margin-top:8px" onclick="BB.submitAnswer()">提交答案</button>' : '') +
@@ -7576,12 +7592,26 @@ window.onload = async function () {
     });
     var q = BB.curQ;
     BB.excluded[q.q] = true;
-    if (correct) BB.correct++; else { BB.wrong++; bumpWrongKp(q.kp); }
+    if (correct) {
+      BB.correct++;
+    } else {
+      BB.wrong++; bumpWrongKp(q.kp);
+      // 答错：对应盲盒标红且不能打开
+      var cur = BB.boxes[BB.curBox];
+      if (cur) cur.failed = true;
+      renderBoxes();
+    }
     $('bbQRes').innerHTML = '<div class="bb-res ' + (correct ? 'ok' : 'no') + '">' +
-      (correct ? '✅ 答对了！准备开启盲盒…' : '❌ 答错了！正确答案是 ' + BB.answerSet.map(function (i) { return 'ABCD'[i]; }).join('') + '，同知识点题目出现概率已提高') +
+      (correct ? '✅ 答对了！准备开启盲盒…' : '❌ 答错了！正确答案是 ' + BB.answerSet.map(function (i) { return 'ABCD'[i]; }).join('') + '，这个盲盒已标红、不能打开；同知识点题目出现概率已提高') +
       '</div>' + (q.explain ? '<div class="bb-explain">解析：' + esc(q.explain) + '</div>' : '') +
-      '<button class="btn" style="margin-top:10px" onclick="BB.revealPrize()">🎁 打开盲盒</button>';
+      (correct
+        ? '<button class="btn" style="margin-top:10px" onclick="BB.revealPrize()">🎁 打开盲盒</button>'
+        : '<button class="btn gray" style="margin-top:10px" onclick="document.getElementById(\'bbQMask\').remove()">关闭，继续选其他盲盒</button>');
     syncProgress();
+    if (!correct && BB.boxes.every(function (x) { return x.opened || x.failed; })) {
+      var m = $('bbQMask'); if (m) m.remove();
+      checkLevelDone();
+    }
   }
 
   /* ---------------- 步骤 5：问号反馈到教师端 ---------------- */
@@ -7620,10 +7650,24 @@ window.onload = async function () {
     return PRIZES[PRIZES.length - 1];
   }
 
+  function checkLevelDone() {
+    var failedCnt = BB.boxes.filter(function (b) { return b.failed; }).length;
+    if (BB.opened + failedCnt < BOX_COUNT) return false;
+    var prog = LSGet('pvz_bb_level_done', {}); prog[BB.level] = true; LSSet('pvz_bb_level_done', prog);
+    syncProgress(true);
+    setTimeout(function () {
+      bbToast('🎉 第 ' + BB.level + ' 关 20 个盲盒全部处理完！答对 ' + BB.correct + ' 题，答错 ' + failedCnt + ' 题（对应盒子已标红）');
+      BB.openLuckLevels();
+    }, 1200);
+    return true;
+  }
+
   async function revealPrize() {
     if (BB.busy) return;
+    var b = BB.boxes[BB.curBox];
+    if (!b || b.opened || b.failed) { BB.busy = false; return; }
     BB.busy = true;
-    var b = BB.boxes[BB.curBox], q = BB.curQ;
+    var q = BB.curQ;
     var prize = rollPrize();
     b.opened = true; b.prize = prize; BB.opened++;
     var mask = $('bbQMask'); if (mask) mask.remove();
@@ -7641,14 +7685,7 @@ window.onload = async function () {
 
     await applyPrize(prize, b.no);
     BB.busy = false;
-    if (BB.opened >= BOX_COUNT) {
-      var prog = LSGet('pvz_bb_level_done', {}); prog[BB.level] = true; LSSet('pvz_bb_level_done', prog);
-      syncProgress(true);
-      setTimeout(function () {
-        bbToast('🎉 第 ' + BB.level + ' 关 20 个盲盒全部开完！答对 ' + BB.correct + ' 题');
-        BB.openLuckLevels();
-      }, 1200);
-    }
+    checkLevelDone();
   }
 
   async function applyPrize(prize, boxNo) {
@@ -7666,12 +7703,7 @@ window.onload = async function () {
     } else if (prize.kind === 'naiwa') {
       showNaiwaLaugh();
     } else if (prize.kind === 'trial') {
-      if (s) {
-        try {
-          await s.from('blindbox_trials').insert({ device_key: devKey(), nickname: nick, real_name: real, status: 'waiting' });
-        } catch (e) { console.warn('试炼报名失败', e); }
-      }
-      showPrizeModal(prize, '📜 你已接受「老师的试炼」！满三名同学接受后，老师会发同一张试卷，一天内满分三人各加 100 积分。');
+      showTrialChoice(prize);
     } else if (prize.kind === 'card') {
       var cardRow = {
         device_key: devKey(), nickname: nick, real_name: real,
@@ -7708,6 +7740,40 @@ window.onload = async function () {
       '<button class="btn" style="margin-top:14px" onclick="document.getElementById(\'bbPrizeMask\').remove()">继续开盲盒</button>' +
       '</div></div></div>';
     var wrap = document.createElement('div'); wrap.innerHTML = html; document.body.appendChild(wrap.firstElementChild);
+  }
+
+  /* ---------------- 老师的试炼：接受 / 不接受，均留记录，仅接受成为试炼人 ---------------- */
+  function showTrialChoice(prize) {
+    var old = $('bbTrialMask'); if (old) old.remove();
+    var pm = $('bbPrizeMask'); if (pm) pm.remove();
+    var html = '<div class="bb-modal-mask" id="bbTrialMask"><div class="bb-modal" style="max-width:440px">' +
+      '<div class="bb-prize-card"><div class="bb-prize-ic">' + prize.icon + '</div>' +
+      '<div class="bb-prize-name">' + esc(prize.name) + '</div>' +
+      '<div class="bb-prize-desc">' + esc(prize.desc || '') + '</div>' +
+      '<div class="bb-hint" style="margin-top:10px;text-align:left">是否接受这次试炼？<b>无论接受与否都会在老师端留下记录</b>；只有选择「接受」才会成为试炼人员（满 3 人由老师统一下发试卷，一天内满分各加 100 积分）。</div>' +
+      '<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
+      '<button class="btn" onclick="BB.answerTrial(true)">✅ 接受试炼</button>' +
+      '<button class="btn gray" onclick="BB.answerTrial(false)">❌ 不接受</button>' +
+      '</div></div></div>';
+    var wrap = document.createElement('div'); wrap.innerHTML = html; document.body.appendChild(wrap.firstElementChild);
+  }
+  async function answerTrial(accept) {
+    var m = $('bbTrialMask'); if (m) m.remove();
+    var id = ident(), s = sbClient();
+    var row = {
+      device_key: devKey(), nickname: id.nickname || '', real_name: id.realName || '',
+      status: accept ? 'waiting' : 'declined'
+    };
+    if (s) {
+      try { await s.from('blindbox_trials').insert(row); }
+      catch (e) { console.warn('试炼选择记录失败', e); bbToast('记录保存失败，请检查网络', 'warn'); return; }
+    }
+    showPrizeModal(
+      { icon: accept ? '📜' : '📝', name: accept ? '已接受「老师的试炼」' : '已记录：不接受试炼' },
+      accept
+        ? '已进入试炼报名名单，成为试炼人员之一。满三名同学接受后，老师会发同一张试卷，一天内满分三人各加 100 积分。'
+        : '你的选择已留档在老师端，本次不成为试炼人员，可继续开其他盲盒。'
+    );
   }
 
   function showGhostFullscreen() {
@@ -7909,7 +7975,7 @@ window.onload = async function () {
     if (!f) return d;
     return d.filter(function (r) { return JSON.stringify(r).toLowerCase().indexOf(f) >= 0; });
   }
-  function statusCN(s) { return ({ pending: '待审核', approved: '已发布', rejected: '已拒绝', waiting: '待成组', assigned: '已发试卷', passed: '满分待发分', rewarded: '已发100分', failed: '未满分' }[s] || s); }
+  function statusCN(s) { return ({ pending: '待审核', approved: '已发布', rejected: '已拒绝', waiting: '待成组', assigned: '已发试卷', passed: '满分待发分', rewarded: '已发100分', failed: '未满分', declined: '不接受' }[s] || s); }
   function fmtTime(t) { if (!t) return ''; try { return new Date(t).toLocaleString('zh-CN', { hour12: false }).slice(0, 16); } catch (e) { return String(t).slice(0, 16); } }
   function tail(k) { return k ? String(k).slice(-6) : ''; }
 
@@ -7941,6 +8007,13 @@ window.onload = async function () {
           '<button class="bb-mini green" style="margin-top:8px" onclick="BB.rewardTrial(\'' + esc(g) + '\')">💰 发放 100 分（满分者）</button>' : '') +
         '</div>';
     }).join('') : '<div class="bb-hint">暂无已分组试炼</div>';
+    // 「不接受」也留记录，但不进入待成组/批次，不成为试炼人
+    var declined = d.filter(function (r) { return r.status === 'declined'; });
+    html += '<div style="margin-top:14px;border-top:1px dashed #d9c39a;padding-top:10px"><b>已记录「不接受」试炼（' + declined.length + ' 人，不成为试炼人）：</b>' +
+      (declined.length ? '<div class="bb-wrap" style="margin-top:6px;max-height:180px"><table class="bb-table"><thead><tr><th>时间</th><th>学生</th><th>选择</th></tr></thead><tbody>' +
+        declined.slice(0, 200).map(function (r) {
+          return '<tr><td>' + esc(fmtTime(r.created_at)) + '</td><td>' + esc(r.real_name || r.nickname || tail(r.device_key)) + '</td><td>不接受</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<span style="color:#999;font-size:12px">暂无</span>') + '</div>';
     $('bbTeacherBody').innerHTML = html;
   }
 
@@ -8028,7 +8101,8 @@ window.onload = async function () {
     openLuckLevels: openLuckLevels, startLevel: startLevel, tapBox: tapBox,
     pickOpt: pickOpt, submitAnswer: submitAnswer, revealPrize: revealPrize,
     bumpWrongKp: bumpWrongKp, pickQuestion: pickQuestion, rollPrize: rollPrize,
-    applyPrize: applyPrize, showGhostFullscreen: showGhostFullscreen, closeScareVideo: closeScareVideo, showNaiwaLaugh: showNaiwaLaugh,
+    applyPrize: applyPrize, showTrialChoice: showTrialChoice, answerTrial: answerTrial, imgFallback: imgFallback, checkLevelDone: checkLevelDone,
+    showGhostFullscreen: showGhostFullscreen, closeScareVideo: closeScareVideo, showNaiwaLaugh: showNaiwaLaugh,
     openFeedback: openFeedback, submitFeedback: submitFeedback,
     openAnnounceCard: openAnnounceCard, submitAnnounceCard: submitAnnounceCard,
     openBag: openBag, teacherLoad: teacherLoad, teacherSub: teacherSub,
