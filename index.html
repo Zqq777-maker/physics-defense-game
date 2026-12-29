@@ -4316,6 +4316,8 @@ function renderStudentList() {
     </div></div>`;
   }).join('') || '<div style="color:#999;text-align:center;padding:30px">还没有学生错题数据</div>';
   window.__studentGroups = groups;
+  // 教师端打开学生错题列表时后台静默预热 Word 组件，点击「生成并发送」秒开
+  if (typeof AssetLoader !== 'undefined') AssetLoader.ensure('lib_docx.js').catch(function () {});
 }
 function renderFeedback() {
   document.getElementById('feedbackBody').innerHTML = ALL_FEEDBACK.map(f =>
@@ -4740,6 +4742,7 @@ function adviceFor(tag) {
 async function generateReview(i) {
   const g = (window.__studentGroups || [])[i];
   if (!g) return;
+  try { await AssetLoader.ensure('lib_docx.js'); } catch (e) { toast('Word 组件加载失败，请检查网络', 'danger'); return; }
   if (!libsReady()) return;
   const weak = weakPoints(g.rows);
   const lvSummary = LEVEL_META.map((m, i) => m.name + ' ' + g.rows.filter(r => String(r.level) === String(i + 1)).length + ' 道').join('，');
