@@ -883,13 +883,12 @@ body.detective-fs .detective-fs-bar{display:block}
     <button class="tab-btn active" data-tab="wrong" onclick="teacherTab('wrong')">📊 错题统计</button>
     <button class="tab-btn" data-tab="rate" onclick="teacherTab('rate')">📈 出错率</button>
     <button class="tab-btn" data-tab="students" onclick="teacherTab('students')">🎯 学生追踪</button>
-    <button class="tab-btn" data-tab="chest" onclick="teacherTab('chest')">🎁 发宝箱</button>
+    <button class="tab-btn" data-tab="chest" onclick="teacherTab('chest')">🎁 发奖励</button>
     <button class="tab-btn" data-tab="feedback" onclick="teacherTab('feedback')">💌 意见箱</button>
     <button class="tab-btn" data-tab="audit" onclick="teacherTab('audit')">💎 共享审核</button>
     <button class="tab-btn" data-tab="charfb" onclick="teacherTab('charfb')">🆕 角色反馈</button>
     <button class="tab-btn" data-tab="redeem" onclick="teacherTab('redeem')">🛒 兑换记录</button>
     <button class="tab-btn" data-tab="privacy" onclick="teacherTab('privacy')">🛡️ 隐私签署</button>
-    <button class="tab-btn" data-tab="points" onclick="teacherTab('points')">💰 发积分</button>
     <button class="tab-btn" data-tab="ledger" onclick="teacherTab('ledger')">📒 积分管理</button>
     <button class="tab-btn" data-tab="detective" onclick="teacherTab('detective')">🕵️ 探案管理</button>
     <button class="tab-btn" data-tab="levelprog" onclick="teacherTab('levelprog')">🏁 通关进度</button>
@@ -899,35 +898,53 @@ body.detective-fs .detective-fs-bar{display:block}
   </div>
 
   <div class="panel" id="panel-chest">
-    <div class="tip" style="color:#546e7a;margin-bottom:12px">选中学生，发送宝箱到对应学生端。学生打开游戏时自动到账；音乐宝箱可换背景音乐，植物/僵尸宝箱可制作专属角色（共享宝箱需审核）。</div>
-    <div class="stu-card" style="max-width:720px">
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">选中学生，可发宝箱或发积分（也可同时发放），统一留痕可查。宝箱学生打开游戏时自动到账：音乐宝箱可换背景音乐，植物/僵尸宝箱可制作专属角色（共享宝箱需审核）。积分可正可负，发放记录实时保存。</div>
+    <div class="stu-card" style="max-width:820px">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%">
-        <label style="font-weight:700;font-size:13px">搜索学生（真实姓名/昵称）
+        <label style="font-weight:700;font-size:13px">搜索学生（真实姓名/昵称/班级）
           <input id="chestSearch" placeholder="输入关键字筛选" style="width:100%;margin-top:6px" oninput="filterChestStudents()">
         </label>
         <label style="font-weight:700;font-size:13px">选择学生
-          <select id="chestStudent" style="width:100%;margin-top:6px"></select>
+          <select id="chestStudent" style="width:100%;margin-top:6px" onchange="showRewardBalance()"></select>
         </label>
-        <label style="font-weight:700;font-size:13px">宝箱类型
-          <select id="chestType" style="width:100%;margin-top:6px">
-            <option value="music">🎵 音乐宝箱</option>
-            <option value="local_plant">🌱 本地植物宝箱</option>
-            <option value="local_zombie">🧟 本地僵尸宝箱</option>
-            <option value="shared_plant">💎 共享植物宝箱</option>
-            <option value="shared_zombie">💎 共享僵尸宝箱</option>
-            <option value="rename">🏷️ 改名卡</option>
-            <option value="naiwa_pet">🐸 奶娃宠物卡</option>
-            <option value="naiwa_battle">🐸 奶娃作战卡</option>
-          </select>
-        </label>
-        <label style="font-weight:700;font-size:13px">数量
-          <input id="chestQty" type="number" min="1" max="20" value="1" style="width:100%;margin-top:6px">
-        </label>
-        <div style="display:flex;align-items:flex-end"><button class="btn pink" style="width:100%" onclick="sendChestToStudent()">🎁 发送到学生端</button></div>
+      </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px dashed #d7dfe9">
+        <div style="font-weight:800;font-size:14px;margin-bottom:10px;color:#c2185b">🎁 发宝箱</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%">
+          <label style="font-weight:700;font-size:13px">宝箱类型
+            <select id="chestType" style="width:100%;margin-top:6px">
+              <option value="music">🎵 音乐宝箱</option>
+              <option value="local_plant">🌱 本地植物宝箱</option>
+              <option value="local_zombie">🧟 本地僵尸宝箱</option>
+              <option value="shared_plant">💎 共享植物宝箱</option>
+              <option value="shared_zombie">💎 共享僵尸宝箱</option>
+              <option value="rename">🏷️ 改名卡</option>
+              <option value="naiwa_pet">🐸 奶娃宠物卡</option>
+              <option value="naiwa_battle">🐸 奶娃作战卡</option>
+            </select>
+          </label>
+          <label style="font-weight:700;font-size:13px">数量
+            <input id="chestQty" type="number" min="1" max="20" value="1" style="width:100%;margin-top:6px">
+          </label>
+          <div style="display:flex;align-items:flex-end;grid-column:1 / -1"><button class="btn pink" style="width:100%" onclick="sendChestToStudent()">🎁 发送宝箱到学生端</button></div>
+        </div>
+      </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px dashed #d7dfe9">
+        <div style="font-weight:800;font-size:14px;margin-bottom:10px;color:#2e7d32">💰 发积分</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%">
+          <label style="font-weight:700;font-size:13px">发放积分（可正可负）
+            <input id="grantAmount" type="number" value="10" style="width:100%;margin-top:6px">
+          </label>
+          <label style="font-weight:700;font-size:13px">发放原因
+            <input id="grantReason" placeholder="例如：课堂表现优秀" style="width:100%;margin-top:6px">
+          </label>
+          <div style="display:flex;align-items:flex-end;grid-column:1 / -1"><button class="btn green" style="width:100%" onclick="teacherGrantPoints()">💰 确认发放积分</button></div>
+        </div>
+        <div id="rewardBalance" style="margin-top:10px;color:#546e7a;font-size:13px"></div>
       </div>
     </div>
-    <h3 style="margin:20px 0 10px">📮 发送记录</h3>
-    <div class="scroll-x"><table class="data-table"><thead><tr><th>时间</th><th>真实姓名</th><th>昵称</th><th>宝箱</th><th>数量</th><th>状态</th></tr></thead><tbody id="chestBody"></tbody></table></div>
+    <h3 style="margin:20px 0 10px">📮 发放记录（宝箱 + 积分，按时间倒序）</h3>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>时间</th><th>真实姓名</th><th>昵称</th><th>班级</th><th>类型</th><th>内容</th><th>数量/积分</th><th>状态/操作人</th></tr></thead><tbody id="rewardBody"></tbody></table></div>
   </div>
 
   <div class="panel active" id="panel-wrong">
@@ -998,33 +1015,6 @@ body.detective-fs .detective-fs-bar{display:block}
     <div class="scroll-x"><table class="data-table"><thead><tr><th>序号</th><th>签署时间</th><th>真实姓名</th><th>昵称</th><th>班级</th><th>声明版本</th><th>设备号</th></tr></thead><tbody id="consentBody"></tbody></table></div>
   </div>
 
-  <div class="panel" id="panel-points">
-    <div class="tip" style="color:#546e7a;margin-bottom:12px">给指定学生账号发放积分。学生下次进入游戏会自动同步到账，发放记录留痕可查。</div>
-    <div class="stu-card" style="max-width:760px">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%">
-        <label style="font-weight:700;font-size:13px">搜索学生（真实姓名/昵称/班级）
-          <input id="grantSearch" placeholder="输入关键字筛选" style="width:100%;margin-top:6px" oninput="renderGrantSelect()">
-        </label>
-        <label style="font-weight:700;font-size:13px">选择学生
-          <select id="grantStudent" style="width:100%;margin-top:6px"></select>
-        </label>
-        <label style="font-weight:700;font-size:13px">发放积分（可正可负）
-          <input id="grantAmount" type="number" value="10" style="width:100%;margin-top:6px">
-        </label>
-        <label style="font-weight:700;font-size:13px">发放原因
-          <input id="grantReason" placeholder="例如：课堂表现优秀" style="width:100%;margin-top:6px">
-        </label>
-      </div>
-      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn green" onclick="teacherGrantPoints()">💰 确认发放</button>
-        <button class="btn gray small" onclick="loadTeacherData()">刷新数据</button>
-      </div>
-      <div id="grantBalance" style="margin-top:10px;color:#546e7a;font-size:13px"></div>
-    </div>
-    <h3 style="margin:20px 0 10px">📜 发放记录</h3>
-    <div class="scroll-x"><table class="data-table"><thead><tr><th>时间</th><th>真实姓名</th><th>昵称</th><th>班级</th><th>积分变动</th><th>原因</th><th>操作人</th></tr></thead><tbody id="grantBody"></tbody></table></div>
-  </div>
-
   <div class="panel" id="panel-notice">
     <div class="tip" style="color:#546e7a;margin-bottom:12px">向全体玩家发布公告。学生进入游戏时会在首页看到最新公告横幅，也可随时点「📢 公告」查看全部。</div>
     <div class="stu-card" style="max-width:760px">
@@ -1071,9 +1061,9 @@ body.detective-fs .detective-fs-bar{display:block}
   </div>
 
   <div class="panel" id="panel-levelprog">
-    <div class="tip" style="color:#546e7a;margin-bottom:12px">闯关模式每关首次通关自动上报云端（设备+关卡），不受本地缓存和答题记录条数限制。按学生显示已通关的最高关卡与逐关明细。</div>
+    <div class="tip" style="color:#546e7a;margin-bottom:12px">同时展示学生两项闯关进度：<b>🌱 植物大战僵尸</b>（闯关模式每关首次通关自动上报，来自 level_clears）与 <b>🎲 你的运气好吗</b>（盲盒模式每关通关自动上报，来自 blindbox_progress）。已通关的历史记录会在学生再次打开游戏登录时自动补登。按学生显示各游戏的最高通关与逐关明细。</div>
     <div class="stat-row" id="levelProgStats"></div>
-    <div class="scroll-x"><table class="data-table"><thead><tr><th>姓名</th><th>昵称</th><th>班级</th><th>最高通关</th><th>逐关明细</th><th>当前积分</th></tr></thead><tbody id="levelProgBody"></tbody></table></div>
+    <div class="scroll-x"><table class="data-table"><thead><tr><th>姓名</th><th>昵称</th><th>班级</th><th>🌱 最高通关</th><th>🌱 逐关明细</th><th>🎲 最高通关</th><th>🎲 逐关明细</th><th>当前积分</th></tr></thead><tbody id="levelProgBody"></tbody></table></div>
   </div>
 
 
@@ -1330,7 +1320,7 @@ function enterAfterPrivacy() {
   if (identity) {
     document.getElementById('uiName').textContent = '👤 ' + identity.nickname;
     showScreen('levelScreen');
-    if (researchAllowed()) { saveIdentityToCloud(); syncChestsFromCloud(); syncApprovedChars(); backfillLocalClears(); }
+    if (researchAllowed()) { saveIdentityToCloud(); syncChestsFromCloud(); syncApprovedChars(); backfillLocalClears(); backfillLocalBbClears(); }
     syncNotices();
     const cached = sortedNotices()[0];
     if (cached) {
@@ -1397,7 +1387,7 @@ async function login() {
   identity = { realName: real, nickname: nick, className: cls };
   LS.set('pvz_identity', identity);
   document.getElementById('uiName').textContent = '👤 ' + nick;
-  if (researchAllowed()) { refreshPoints(); syncChestsFromCloud(); backfillLocalClears(); }
+  if (researchAllowed()) { refreshPoints(); syncChestsFromCloud(); backfillLocalClears(); backfillLocalBbClears(); }
   else { myPoints = Number(LS.get('pvz_points', 0)) || 0; updatePointsUI(); }
   showScreen('levelScreen');
   toast('欢迎回来，' + nick + '！');
@@ -1429,6 +1419,25 @@ async function backfillLocalClears() {
         p_nick: identity.nickname, p_real: identity.realName
       });
     } catch (e) { console.warn('历史通关补登失败', lv, e); }
+  }
+}
+// 盲盒历史通关补登：本机 pvz_bb_level_done 保存了「你的运气好吗」真实通关关卡，
+// 登录后逐个 upsert 到云端 blindbox_progress（finished=true），让教师端能看到历史通关进度。
+let _bbClearsBackfilled = false;
+async function backfillLocalBbClears() {
+  if (_bbClearsBackfilled || !sb || !identity || !canTransmit('身份信息')) return;
+  const done = LS.get('pvz_bb_level_done', {}) || {};
+  const levels = Object.keys(done).map(k => Number(k)).filter(n => n >= 1 && done[n]);
+  if (!levels.length) { _bbClearsBackfilled = true; return; }
+  _bbClearsBackfilled = true;
+  const dev = getDeviceKey();
+  for (const lv of levels) {
+    try {
+      await sb.from('blindbox_progress').upsert({
+        device_key: dev, level: lv, opened: 20, correct: 20, wrong: 0,
+        finished: true, updated_at: new Date().toISOString()
+      }, { onConflict: 'device_key,level' });
+    } catch (e) { console.warn('盲盒历史通关补登失败', lv, e); }
   }
 }
 function getDeviceKey() {
@@ -3911,42 +3920,18 @@ function pkExit() {
 let ALL_WRONG = [], ALL_FEEDBACK = [], ALL_SHARED = [], ALL_STUDENTS = [], ALL_CHESTS = [], ALL_ATTEMPTS = [], ALL_CONSENTS = [], FILTERED_WRONG = [];
 let ALL_POINTS = [], ALL_GRANTS = [], ALL_NOTICES = [];
 let ALL_LEDGER = [], ALL_DETECTIVE_CLEARS = [], ALL_PK = [], ALL_CHAR_FB = [], ALL_REDEEMS = [];
-let ALL_LEVEL_CLEARS = [];
+let ALL_LEVEL_CLEARS = [], ALL_BB_PROGRESS = [];
 
-/* ---------- 教师端：向指定学生发放积分 ---------- */
-function grantStudentOptions() {
-  const kw = (document.getElementById('grantSearch') ? document.getElementById('grantSearch').value : '').trim().toLowerCase();
-  // 学生名单来自 students 表；用 student_points 补上未在 students 表出现的设备
-  const map = new Map();
-  ALL_STUDENTS.forEach(s => {
-    if (s.device_key) map.set(s.device_key, { device_key: s.device_key, real_name: s.real_name || '', nickname: s.nickname || '', class_name: s.class_name || '' });
-  });
-  ALL_POINTS.forEach(p => {
-    if (p.device_key && !map.has(p.device_key)) map.set(p.device_key, { device_key: p.device_key, real_name: p.real_name || '', nickname: p.nickname || '', class_name: '' });
-  });
-  return Array.from(map.values()).filter(s => !kw || ((s.real_name || '') + (s.nickname || '') + (s.class_name || '')).toLowerCase().indexOf(kw) >= 0);
-}
-function renderGrantSelect() {
-  const sel = document.getElementById('grantStudent'); if (!sel) return;
-  const list = grantStudentOptions();
-  const prev = sel.value;
-  sel.innerHTML = list.map(s => {
-    const pts = (ALL_POINTS.find(p => p.device_key === s.device_key) || {}).points;
-    const label = [s.real_name || s.nickname || '未命名', s.class_name ? '·' + s.class_name : '', '· ' + (pts == null ? 0 : pts) + '分'].join(' ');
-    return `<option value="${escapeHTML(s.device_key)}">${escapeHTML(label)}</option>`;
-  }).join('') || '<option value="">暂无学生数据</option>';
-  if (prev && list.some(s => s.device_key === prev)) sel.value = prev;
-  showGrantBalance();
-}
-function showGrantBalance() {
-  const el = document.getElementById('grantBalance'); if (!el) return;
-  const dev = document.getElementById('grantStudent') ? document.getElementById('grantStudent').value : '';
+/* ---------- 教师端：向指定学生发放积分（与发宝箱合并在同一面板） ---------- */
+function showRewardBalance() {
+  const el = document.getElementById('rewardBalance'); if (!el) return;
+  const dev = document.getElementById('chestStudent') ? document.getElementById('chestStudent').value : '';
   const p = ALL_POINTS.find(x => x.device_key === dev);
   el.textContent = dev ? ('当前积分：' + (p ? p.points : 0) + ' 分') : '';
 }
 async function teacherGrantPoints() {
   if (!sb) { toast('需要 Supabase 云端', 'warn'); return; }
-  const dev = document.getElementById('grantStudent').value;
+  const dev = document.getElementById('chestStudent').value;
   const amount = Number(document.getElementById('grantAmount').value);
   const reason = (document.getElementById('grantReason').value || '').trim() || '教师发放';
   if (!dev) { toast('请先选择学生', 'warn'); return; }
@@ -3962,17 +3947,36 @@ async function teacherGrantPoints() {
     loadTeacherData();
   } catch (e) { toast('发放失败：' + e.message + '（请确认已执行 教师积分与公告.sql）', 'danger'); }
 }
-function renderGrantTable() {
-  const body = document.getElementById('grantBody'); if (!body) return;
-  body.innerHTML = ALL_GRANTS.map(g => {
+/* ---------- 统一发放记录：宝箱 teacher_chests + 积分 point_grants 按时间合并 ---------- */
+function renderRewardTable() {
+  const body = document.getElementById('rewardBody'); if (!body) return;
+  const rows = [];
+  (ALL_CHESTS || []).forEach(c => rows.push({
+    t: c.created_at, dev: c.device_key, real: c.student_name, nick: c.student_nickname, cls: '',
+    kind: '🎁 宝箱', content: CHEST_NAMES[c.chest_type] || (c.chest_type || ''),
+    qty: '×' + (c.qty || 1), status: c.claimed ? '✅ 已领取' : '⏳ 待领取', color: '#c2185b'
+  }));
+  (ALL_GRANTS || []).forEach(g => {
     const stu = ALL_STUDENTS.find(s => s.device_key === g.device_key) || {};
     const amt = Number(g.amount) || 0;
-    return `<tr><td>${escapeHTML((g.created_at || '').slice(0, 16).replace('T', ' '))}</td>
-      <td>${escapeHTML(g.real_name || stu.real_name || '—')}</td><td>${escapeHTML(g.nickname || stu.nickname || '—')}</td>
-      <td>${escapeHTML(g.class_name || stu.class_name || '—')}</td>
-      <td style="color:${amt >= 0 ? '#c2185b' : '#2e7d32'};font-weight:800">${amt > 0 ? '+' : ''}${amt}</td>
-      <td>${escapeHTML(g.reason || '—')}</td><td>${escapeHTML(g.operator || '教师')}</td></tr>`;
-  }).join('') || '<tr><td colspan="7" style="text-align:center;color:#999">暂无发放记录</td></tr>';
+    rows.push({
+      t: g.created_at, dev: g.device_key, real: g.real_name || stu.real_name,
+      nick: g.nickname || stu.nickname, cls: g.class_name || stu.class_name,
+      kind: '💰 积分', content: g.reason || '教师发放',
+      qty: (amt > 0 ? '+' : '') + amt, status: '👤 ' + (g.operator || '教师'),
+      color: amt >= 0 ? '#2e7d32' : '#c62828'
+    });
+  });
+  rows.sort((a, b) => String(b.t || '').localeCompare(String(a.t || '')));
+  body.innerHTML = rows.map(r => {
+    const stu = ALL_STUDENTS.find(s => s.device_key === r.dev) || {};
+    return `<tr><td>${escapeHTML(String(r.t || '').slice(0, 16).replace('T', ' '))}</td>
+      <td>${escapeHTML(r.real || stu.real_name || '—')}</td><td>${escapeHTML(r.nick || stu.nickname || '—')}</td>
+      <td>${escapeHTML(r.cls || stu.class_name || '—')}</td>
+      <td>${escapeHTML(r.kind)}</td><td>${escapeHTML(r.content)}</td>
+      <td style="color:${r.color};font-weight:800">${escapeHTML(r.qty)}</td>
+      <td>${escapeHTML(r.status)}</td></tr>`;
+  }).join('') || '<tr><td colspan="8" style="text-align:center;color:#999">暂无发放记录</td></tr>';
 }
 
 /* ---------- 教师端：全体公告 ---------- */
@@ -4147,7 +4151,7 @@ function renderDetectiveManage() {
   if (stats) stats.innerHTML = '<div class="stat-box"><div class="n">' + total + '</div><div class="l">参与并通过的学生</div></div><div class="stat-box"><div class="n">' + (ALL_DETECTIVE_CLEARS || []).length + '</div><div class="l">累计通关次数</div></div>';
 }
 
-/* ===== 闯关通关进度：按学生显示真实通关关卡（云端 level_clears） ===== */
+/* ===== 闯关通关进度：按学生显示植物大战僵尸 + 你的运气好吗两项真实通关进度 ===== */
 function renderLevelProgress() {
   const body = document.getElementById('levelProgBody'); if (!body) return;
   // 身份映射：students + student_points
@@ -4160,36 +4164,48 @@ function renderLevelProgress() {
     if (p.nickname) idmap[p.device_key].nick = p.nickname;
     if (p.class_name) idmap[p.device_key].cls = p.class_name;
   });
-  const byDev = {};
+  // 🌱 植物大战僵尸：level_clears
+  const pvz = {};
   (ALL_LEVEL_CLEARS || []).forEach(x => {
     if (!x.device_key) return;
-    if (!byDev[x.device_key]) byDev[x.device_key] = { levels: new Set(), last: '' };
-    byDev[x.device_key].levels.add(Number(x.level) || 0);
-    const t = String(x.created_at || '').slice(0, 16).replace('T', ' ');
-    if (t > byDev[x.device_key].last) byDev[x.device_key].last = t;
+    if (!pvz[x.device_key]) pvz[x.device_key] = new Set();
+    const lv = Number(x.level) || 0; if (lv > 0) pvz[x.device_key].add(lv);
   });
-  const list = Object.keys(byDev).map(d => {
-    const lv = Array.from(byDev[d].levels).filter(x => x > 0).sort((a, b) => a - b);
-    return { dev: d, lv, top: lv.length ? lv[lv.length - 1] : 0, last: byDev[d].last,
+  // 🎲 你的运气好吗：blindbox_progress（finished = true 表示已通关该关）
+  const bb = {};
+  (ALL_BB_PROGRESS || []).forEach(x => {
+    if (!x.device_key) return;
+    if (!bb[x.device_key]) bb[x.device_key] = new Set();
+    const lv = Number(x.level) || 0;
+    if (lv > 0 && (x.finished === true || x.finished === 1 || x.finished === 't')) bb[x.device_key].add(lv);
+  });
+  const devs = Array.from(new Set(Object.keys(pvz).concat(Object.keys(bb))));
+  const list = devs.map(d => {
+    const pLv = Array.from(pvz[d] || []).sort((a, b) => a - b);
+    const bLv = Array.from(bb[d] || []).sort((a, b) => a - b);
+    return { dev: d, pLv, bLv, pTop: pLv.length ? pLv[pLv.length - 1] : 0, bTop: bLv.length ? bLv[bLv.length - 1] : 0,
              info: idmap[d] || { real: '', nick: '', cls: '' },
              points: ((ALL_POINTS || []).find(p => p.device_key === d) || {}).points };
-  }).sort((a, b) => (b.top - a.top) || (b.lv.length - a.lv.length));
+  }).sort((a, b) => (b.pTop + b.bTop) - (a.pTop + a.bTop) || (b.pLv.length + b.bLv.length) - (a.pLv.length + a.bLv.length));
   body.innerHTML = list.map(x =>
     `<tr><td><b>${escapeHTML(x.info.real || '未知')}</b></td><td>${escapeHTML(x.info.nick || '')}</td>`
     + `<td>${escapeHTML(x.info.cls || '')}</td>`
-    + `<td class="c"><span class="sent-badge">第 ${x.top} 关</span></td>`
-    + `<td class="c">${x.lv.map(n => '第' + n + '关').join('、') || '—'}</td>`
+    + `<td class="c"><span class="sent-badge">${x.pTop ? '第 ' + x.pTop + ' 关' : '—'}</span></td>`
+    + `<td class="c">${x.pLv.map(n => '第' + n + '关').join('、') || '—'}</td>`
+    + `<td class="c"><span class="sent-badge">${x.bTop ? '第 ' + x.bTop + ' 关' : '—'}</span></td>`
+    + `<td class="c">${x.bLv.map(n => '第' + n + '关').join('、') || '—'}</td>`
     + `<td class="c">${x.points == null ? '—' : escapeHTML(x.points)}</td></tr>`
-  ).join('') || '<tr><td colspan="6" style="text-align:center;color:#999">暂无通关记录（学生通关后自动上报）</td></tr>';
+  ).join('') || '<tr><td colspan="8" style="text-align:center;color:#999">暂无通关记录（学生通关后自动上报，历史通关会在学生登录后补登）</td></tr>';
   const stats = document.getElementById('levelProgStats');
-  const maxLv = list.reduce((m, x) => Math.max(m, x.top), 0);
-  const allPass = {};
-  (ALL_LEVEL_CLEARS || []).forEach(x => { const lv = Number(x.level) || 0; if (lv > 0) allPass[lv] = (allPass[lv] || 0) + 1; });
+  const maxP = list.reduce((m, x) => Math.max(m, x.pTop), 0);
+  const maxB = list.reduce((m, x) => Math.max(m, x.bTop), 0);
+  const pStudents = Object.keys(pvz).length, bStudents = Object.keys(bb).length;
   if (stats) stats.innerHTML =
     '<div class="stat-box"><div class="n">' + list.length + '</div><div class="l">有通关记录的学生</div></div>'
-    + '<div class="stat-box"><div class="n">' + (ALL_LEVEL_CLEARS || []).length + '</div><div class="l">累计通关记录</div></div>'
-    + '<div class="stat-box"><div class="n">第' + maxLv + '关</div><div class="l">全班最高进度</div></div>'
-    + [1, 2, 3, 4].map(lv => '<div class="stat-box"><div class="n">' + (allPass[lv] || 0) + '</div><div class="l">通过第' + lv + '关</div></div>').join('');
+    + '<div class="stat-box"><div class="n">' + pStudents + ' / ' + (ALL_LEVEL_CLEARS || []).length + '</div><div class="l">🌱 人数 / 累计通关</div></div>'
+    + '<div class="stat-box"><div class="n">第' + maxP + '关</div><div class="l">🌱 最高进度</div></div>'
+    + '<div class="stat-box"><div class="n">' + bStudents + ' / ' + (ALL_BB_PROGRESS || []).filter(x => x.finished === true || x.finished === 1 || x.finished === 't').length + '</div><div class="l">🎲 人数 / 累计通关</div></div>'
+    + '<div class="stat-box"><div class="n">第' + maxB + '关</div><div class="l">🎲 最高进度</div></div>';
 }
 
 function teacherTab(tab) {
@@ -4214,7 +4230,7 @@ async function loadTeacherData() {
   if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = '加载中…'; }
   try {
     // 降低 quiz_attempts 上限：1000 行就有 300KB+，20000 行在网络差时必超时
-    const [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd, lc] = await Promise.all([
+    const [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd, lc, bp] = await Promise.all([
       _safeQuery(sb.from('wrong_questions').select('*').order('id', { ascending: false }).limit(3000), '错题'),
       _safeQuery(sb.from('feedbacks').select('*').order('id', { ascending: false }).limit(500), '意见箱'),
       _safeQuery(sb.from('shared_chars').select('*').order('id', { ascending: false }).limit(200), '共享角色'),
@@ -4230,23 +4246,24 @@ async function loadTeacherData() {
       _safeQuery(sb.from('pk_rooms').select('*').limit(5000), 'PK记录'),
       _safeQuery(sb.from('char_feedback').select('*').order('id', { ascending: false }).limit(5000), '角色反馈'),
       _safeQuery(sb.from('item_redemptions').select('*').order('id', { ascending: false }).limit(5000), '兑换记录'),
-      _safeQuery(sb.from('level_clears').select('*').limit(20000), '通关记录')
+      _safeQuery(sb.from('level_clears').select('*').limit(20000), '通关记录'),
+      _safeQuery(sb.from('blindbox_progress').select('*').limit(20000), '盲盒进度')
     ]);
     ALL_WRONG = w.data || []; ALL_FEEDBACK = f.data || []; ALL_SHARED = s.data || [];
     ALL_STUDENTS = st.data || []; ALL_CHESTS = ch.data || []; ALL_ATTEMPTS = att.data || []; ALL_CONSENTS = cs.data || [];
     ALL_POINTS = pt.data || []; ALL_GRANTS = gr.data || []; ALL_NOTICES = nt.data || [];
     ALL_LEDGER = lg.data || []; ALL_DETECTIVE_CLEARS = dc.data || []; ALL_PK = pk.data || []; ALL_CHAR_FB = cfb.data || []; ALL_REDEEMS = rd.data || [];
-    ALL_LEVEL_CLEARS = lc.data || [];
-    const failed = [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd, lc].filter(x => x.__failed);
+    ALL_LEVEL_CLEARS = lc.data || []; ALL_BB_PROGRESS = bp.data || [];
+    const failed = [w, f, s, st, ch, att, cs, pt, gr, nt, lg, dc, pk, cfb, rd, lc, bp].filter(x => x.__failed);
     if (s.error && !s.__failed) { ALL_SHARED = []; toast('共享角色表字段未完成初始化，请执行 supabase_setup.sql', 'warn'); }
     if (gr.error && !gr.__failed || nt.error && !nt.__failed) toast('发积分/公告表未初始化，请执行 教师积分与公告.sql', 'warn');
     if (w.error && !w.__failed) toast('错题表字段异常，请执行 supabase_setup.sql', 'warn');
     const tags = Array.from(new Set(ALL_WRONG.map(x => x.knowledge).filter(Boolean)));
     document.getElementById('filterTag').innerHTML = '<option value="all">全部</option>' + tags.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
     renderWrongTable(); renderRateTable(); renderStudentList(); renderFeedback(); renderAudit(); renderChestPanel(); renderConsentTable();
-    renderGrantSelect(); renderGrantTable(); renderNoticeList();
+    renderNoticeList();
     renderLedgerSelect(); renderDetectiveManage(); renderCharFeedback(); renderRedemptions(); renderLevelProgress(); renderAccounts(); svTeacherRender();
-    if (failed.length) toast('教师端已加载（' + (16 - failed.length) + '/16 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
+    if (failed.length) toast('教师端已加载（' + (17 - failed.length) + '/17 项成功，' + failed.length + ' 项因网络超时跳过，可点刷新重试）', 'warn');
     else toast('教师端数据已加载');
   } catch (e) { console.warn(e); toast('数据加载失败：' + e.message, 'danger'); }
   finally {
@@ -4581,13 +4598,8 @@ function renderChestPanel() {
         return `<option value="${escapeHTML(s.device)}">${escapeHTML(s.real || '未知')}（${escapeHTML(s.nick || '未填昵称')}）${s.cls ? ' · ' + escapeHTML(s.cls) : ''}${ptsLabel}</option>`;
       }).join('')
     : '<option value="">没有匹配的学生</option>';
-  const body = document.getElementById('chestBody');
-  if (body) body.innerHTML = (ALL_CHESTS || []).map(c =>
-    `<tr><td>${escapeHTML((c.created_at || '').slice(0, 16).replace('T', ' '))}</td>
-    <td><b>${escapeHTML(c.student_name || '')}</b></td><td>${escapeHTML(c.student_nickname || '')}</td>
-    <td>${CHEST_NAMES[c.chest_type] || escapeHTML(c.chest_type || '')}</td><td>${c.qty || 1}</td>
-    <td>${c.claimed ? '<span class="sent-badge">✅ 已领取</span>' : '<span class="tag">⏳ 待领取</span>'}</td></tr>`
-  ).join('') || '<tr><td colspan="6" style="text-align:center;color:#999">还没有发送记录</td></tr>';
+  showRewardBalance();
+  renderRewardTable();
 }
 async function filterChestStudents() { if (window.__chestStudents) renderChestPanel(); }
 async function sendChestToStudent() {
