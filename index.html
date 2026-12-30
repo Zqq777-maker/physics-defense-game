@@ -1330,7 +1330,7 @@ function enterAfterPrivacy() {
   if (identity) {
     document.getElementById('uiName').textContent = '👤 ' + identity.nickname;
     showScreen('levelScreen');
-    if (researchAllowed()) { saveIdentityToCloud(); syncChestsFromCloud(); syncApprovedChars(); }
+    if (researchAllowed()) { saveIdentityToCloud(); syncChestsFromCloud(); syncApprovedChars(); backfillLocalClears(); }
     syncNotices();
     const cached = sortedNotices()[0];
     if (cached) {
@@ -1397,7 +1397,7 @@ async function login() {
   identity = { realName: real, nickname: nick, className: cls };
   LS.set('pvz_identity', identity);
   document.getElementById('uiName').textContent = '👤 ' + nick;
-  if (researchAllowed()) { refreshPoints(); syncChestsFromCloud(); }
+  if (researchAllowed()) { refreshPoints(); syncChestsFromCloud(); backfillLocalClears(); }
   else { myPoints = Number(LS.get('pvz_points', 0)) || 0; updatePointsUI(); }
   showScreen('levelScreen');
   toast('欢迎回来，' + nick + '！');
@@ -1412,6 +1412,24 @@ async function saveIdentityToCloud() {
     }, { onConflict: 'device_key' });
     reportConsent();   // 登录后再报一次，把真实姓名/昵称/班级补进签署记录
   } catch (e) { console.warn('身份同步失败', e); }
+}
+// 历史通关补登：旧版 level_clears 写入被 RLS 拒绝，本机 pvz_award_level 保留了真实通关关卡，
+// 登录后逐个补报到云端（服务端 on conflict do nothing 幂等，仅上报真正通关的关卡）。
+let _clearsBackfilled = false;
+async function backfillLocalClears() {
+  if (_clearsBackfilled || !sb || !identity || !canTransmit('身份信息')) return;
+  const awarded = LS.get('pvz_award_level', []) || [];
+  const levels = Array.from(new Set(awarded.map(k => Number(String(k).replace(/^L/, ''))).filter(n => n >= 1 && n <= 4)));
+  if (!levels.length) { _clearsBackfilled = true; return; }
+  _clearsBackfilled = true;
+  for (const lv of levels) {
+    try {
+      await sb.rpc('record_level_clear', {
+        p_device: getDeviceKey(), p_level: lv,
+        p_nick: identity.nickname, p_real: identity.realName
+      });
+    } catch (e) { console.warn('历史通关补登失败', lv, e); }
+  }
 }
 function getDeviceKey() {
   let k = localStorage.getItem('pvz_device_key');
