@@ -1774,7 +1774,7 @@ function qStableId(q) {
   for (let k = 0; k < ns.length; k++) { h ^= ns.charCodeAt(k); h = Math.imul(h, 16777619); }
   return 'H' + (h >>> 0).toString(36);
 }
-function qNormText(s) { return String(s || '').replace(/\s+/g, ''); }
+function qNormText(s) { return String(s || '').replace(/[\s，。、；：（）()\[\]【】.?,!！?；·\-—_=+＞＜<>"'`~～]/g, ''); }
 let __qByTextMap = null;
 function qByTextMap() {
   if (__qByTextMap) return __qByTextMap;
@@ -1788,21 +1788,29 @@ function qByTextMap() {
   __qByTextMap = m;
   return m;
 }
-/* 按题干反查完整题目（含图片/选项/答案）：兼容历史 Q00 与截断题干 */
+/* 按题干反查完整题目（含图片/选项/答案）：兼容历史 Q00、截断题干、标点差异；过滤极短题干避免误命中 */
 function findQuestionByText(text) {
   const nt = qNormText(text);
-  if (!nt) return null;
+  if (nt.length < 12) return null;
   const m = qByTextMap();
   if (m.has(nt)) return m.get(nt);
-  if (nt.length >= 18) {
-    for (const [k, q] of m) {
-      if (k.indexOf(nt) >= 0 || nt.indexOf(k) >= 0) return q;
+  const pre = nt.slice(0, 24);
+  let best = null, bestScore = 0;
+  for (const [k, q] of m) {
+    if (k.length < 18) continue;  // 忽略「下列说法正确的是」这类极短题干，防止插错图
+    if (k.indexOf(pre) >= 0 || pre.indexOf(k.slice(0, 24)) >= 0 || k.indexOf(nt) >= 0 || nt.indexOf(k) >= 0) {
+      const score = Math.min(k.length, nt.length);
+      if (score > bestScore) { bestScore = score; best = q; }
     }
   }
-  return null;
+  return best;
 }
 function resolveQuestion(id, text) {
   return questionById(id) || findQuestionByText(text);
+}
+/* 错题行反查：题干是真实内容，历史 question_id 可能错配(Q70)，故优先按题干反查 */
+function resolveWrongRow(x) {
+  return findQuestionByText(x && x.question_text) || questionById(x && x.question_id);
 }
 
 /* ================= 游戏状态 ================= */
@@ -4777,6 +4785,30 @@ function dp(text, opt) {
     spacing: { after: opt.after || 100 }, alignment: opt.center ? docx.AlignmentType.CENTER : undefined
   });
 }
+/* 把题库图片嵌入 Word：读取自然宽高等比缩放，fetch 转 Uint8Array 交给 docx.ImageRun */
+async function dimg(src, maxW) {
+  if (!src) return null;
+  try {
+    const dim = await new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight });
+      im.onerror = rej;
+      im.src = src;
+    });
+    const resp = await fetch(src);
+    if (!resp.ok) return null;
+    const buf = new Uint8Array(await resp.arrayBuffer());
+    if (!buf.length) return null;
+    const mw = maxW || 460;
+    const scale = Math.min(1, mw / (dim.w || mw));
+    const w = Math.round((dim.w || mw) * scale);
+    const h = Math.round((dim.h || mw) * scale);
+    return new docx.ImageRun({ data: buf, transformation: { width: w, height: h } });
+  } catch (e) { console.warn('Word 插图失败', src, e); return null; }
+}
+function dpImg(imageRun, after) {
+  return new docx.Paragraph({ children: [imageRun], spacing: { after: after == null ? 80 : after } });
+}
 function dtable(headers, rows) {
   const hdr = new docx.TableRow({ children: headers.map(h => new docx.TableCell({ children: [dp(h, { bold: true, size: 18 })], shading: { fill: 'E3F2FD' } })) });
   const body = rows.map(r => new docx.TableRow({ children: r.map(c => new docx.TableCell({ children: [dp(c, { size: 18 })] })) }));
@@ -4796,18 +4828,24 @@ function levelName(l) { const i = Number(l) - 1; return i >= 0 && i < LEVEL_META
 async function exportWrongWord() {
   try { await AssetLoader.ensure('lib_docx.js'); } catch (e) { toast('Word 组件加载失败，请检查网络', 'danger'); return; }
   if (!libsReady() || !FILTERED_WRONG.length) { if (!FILTERED_WRONG.length) toast('当前筛选没有错题'); return; }
+  await ensureTotalBank();
   const lv = document.getElementById('filterLevel').value;
   const children = [
     dp('筛选条件：关卡 ' + (lv === 'all' ? '全部' : levelName(lv)) + ' · 知识点 ' + document.getElementById('filterTag').value + ' · 共 ' + FILTERED_WRONG.length + ' 道', { size: 20, color: '555555' }),
     dp('生成时间：' + new Date().toLocaleString('zh-CN'), { size: 20, color: '888888', after: 200 })
   ];
-  FILTERED_WRONG.forEach((x, i) => {
+  for (let i = 0; i < FILTERED_WRONG.length; i++) {
+    const x = FILTERED_WRONG[i];
+    const q = resolveWrongRow(x);
+    const src = qImgSrc(q);
     children.push(dp('第 ' + (i + 1) + ' 题  [' + levelName(x.level) + ' · ' + (x.knowledge || '综合物理') + ']', { bold: true, size: 24, color: '1565C0', after: 60 }));
-    children.push(dp(x.question_text || '', { size: 21, bold: true }));
-    (x.options || []).forEach((o, j) => children.push(dp(String.fromCharCode(65 + j) + '. ' + o, { size: 20, after: 40 })));
-    children.push(dp('正确答案：' + (x.correct_answer || '—') + '    作答学生：' + (x.student_name || '') + '（' + (x.student_nickname || '') + '）' + '    用时：' + (x.time_spent || 0) + ' 秒', { size: 20, color: 'C62828' }));
+    children.push(dp((q && q.q) || x.question_text || '', { size: 21, bold: true }));
+    if (src) { const ir = await dimg(src); if (ir) children.push(dpImg(ir, 80)); }
+    ((q && q.options && q.options.length) ? q.options : (x.options || [])).forEach((o, j) => children.push(dp(String.fromCharCode(65 + j) + '. ' + o, { size: 20, after: 40 })));
+    const ans = (q && Array.isArray(q.answer) && q.answer.length) ? q.answer.map(a => String.fromCharCode(65 + a)).join('') : (x.correct_answer || '—');
+    children.push(dp('正确答案：' + ans + '    作答学生：' + (x.student_name || '') + '（' + (x.student_nickname || '') + '）' + '    用时：' + (x.time_spent || 0) + ' 秒', { size: 20, color: 'C62828' }));
     children.push(dp('错题来源：' + fmtTime(x) + ' · 修改次数 ' + (x.modify_count || 0), { size: 18, color: '999999', after: 220 }));
-  });
+  }
   try {
     const blob = await makeDoc('物理防御战 · 错题汇总', children);
     saveBlob(blob, '错题汇总_' + new Date().toISOString().slice(0, 10) + '.docx');
@@ -4883,6 +4921,7 @@ async function generateReview(i) {
   if (!g) return;
   try { await AssetLoader.ensure('lib_docx.js'); } catch (e) { toast('Word 组件加载失败，请检查网络', 'danger'); return; }
   if (!libsReady()) return;
+  await ensureTotalBank();  // 反查题干/题图需加载总题库与 images
   // 恶意答题规则：答错且用时 < 7 秒的题目不放入发给学生的错题回顾，仅在老师端留存记录
   const excluded = g.rows.filter(x => Number(x.time_spent) < MALICE_FAST_SEC);
   const rows = g.rows.filter(x => !(Number(x.time_spent) < MALICE_FAST_SEC));
@@ -4898,11 +4937,16 @@ async function generateReview(i) {
   ];
   weak.forEach(w => children.push(dp('【' + w[0] + '】' + adviceFor(w[0]), { size: 20, after: 80 })));
   children.push(dp('三、错题回顾', { bold: true, size: 26, color: '1565C0', after: 100 }));
-  rows.forEach((x, n) => {
-    children.push(dp((n + 1) + '. [' + levelName(x.level) + ' · ' + (x.knowledge || '综合物理') + '] ' + (x.question_text || ''), { bold: true, size: 21, after: 60 }));
-    (x.options || []).forEach((o, j) => children.push(dp(String.fromCharCode(65 + j) + '. ' + o, { size: 19, after: 30 })));
-    children.push(dp('正确答案：' + (x.correct_answer || '—') + '　我的用时：' + (x.time_spent || 0) + '秒　题目编号：' + (x.question_id || '—'), { size: 19, color: 'C62828', after: 160 }));
-  });
+  for (let n = 0; n < rows.length; n++) {
+    const x = rows[n];
+    const q = resolveWrongRow(x);
+    const src = qImgSrc(q);
+    children.push(dp((n + 1) + '. [' + levelName(x.level) + ' · ' + (x.knowledge || '综合物理') + '] ' + ((q && q.q) || x.question_text || ''), { bold: true, size: 21, after: 60 }));
+    if (src) { const ir = await dimg(src); if (ir) children.push(dpImg(ir, 80)); }
+    ((q && q.options && q.options.length) ? q.options : (x.options || [])).forEach((o, j) => children.push(dp(String.fromCharCode(65 + j) + '. ' + o, { size: 19, after: 30 })));
+    const ans = (q && Array.isArray(q.answer) && q.answer.length) ? q.answer.map(a => String.fromCharCode(65 + a)).join('') : (x.correct_answer || '—');
+    children.push(dp('正确答案：' + ans + '　我的用时：' + (x.time_spent || 0) + '秒　题目编号：' + (x.question_id || '—'), { size: 19, color: 'C62828', after: 160 }));
+  }
   children.push(dp('老师寄语：把每一道错题都变成你的植物战士，下次守住草坪！', { size: 20, color: '2E7D32', after: 100 }));
   try {
     const blob = await makeDoc(g.name + ' 的个性化错题回顾', children);
