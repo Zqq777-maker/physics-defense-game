@@ -1744,16 +1744,65 @@ function qImgSrc(p) {
   if (typeof p === 'string') p = { image: p };
   if (!p.image) return '';
   const s = String(p.image);
-  // data URL / 网络图 / 外置相对路径(images/)：直接返回，浏览器按需加载
-  if (s.indexOf('data:') === 0 || s.indexOf('http') === 0 || s.indexOf('images/') === 0) return s;
+  // data URL / 网络图 / 外置相对路径(images/、total_images/)：直接返回，浏览器按需加载
+  if (s.indexOf('data:') === 0 || s.indexOf('http') === 0 || s.indexOf('images/') === 0 || s.indexOf('total_images/') === 0) return s;
   const key = s.replace(/\.png$/, '') + '.png';
   return (typeof IMG_BASE64 !== 'undefined' && IMG_BASE64[key]) ? IMG_BASE64[key] : p.image;
 }
 // QUESTIONS_BY_LEVEL / ALL_QUESTIONS / LEVEL_META / LEVEL_COUNT 由构建脚本按 Excel sheet 自动生成
 function qIndex(q) { return ALL_QUESTIONS.indexOf(q); }
 function questionById(id) {
-  const m = /^Q(\d+)$/.exec(String(id || ''));
-  return m ? (ALL_QUESTIONS[Number(m[1]) - 1] || null) : null;
+  const s = String(id || '');
+  let m = /^Q(\d+)$/.exec(s);
+  if (m) return ALL_QUESTIONS[Number(m[1]) - 1] || null;
+  // T 前缀 = 总题库(TOTAL_ALL_QUESTIONS)第 N 题
+  m = /^T(\d+)$/.exec(s);
+  if (m && typeof TOTAL_ALL_QUESTIONS !== 'undefined') return TOTAL_ALL_QUESTIONS[Number(m[1]) - 1] || null;
+  return null;
+}
+/* 稳定题目 ID：闯关题 Qxx，总题库题 Txxxx，均唯一可还原；杜绝找不到题目时落成 Q00 */
+function qStableId(q) {
+  if (!q) return 'Q00';
+  const i = ALL_QUESTIONS.indexOf(q);
+  if (i >= 0) return 'Q' + String(i + 1).padStart(2, '0');
+  const TA = (typeof TOTAL_ALL_QUESTIONS !== 'undefined') ? TOTAL_ALL_QUESTIONS : [];
+  const t = TA.indexOf(q);
+  if (t >= 0) return 'T' + String(t + 1).padStart(4, '0');
+  // 兜底：题干归一化哈希，避免多条不同题挤成 Q00
+  const ns = String(q.q || '').replace(/\s+/g, '');
+  let h = 2166136261;
+  for (let k = 0; k < ns.length; k++) { h ^= ns.charCodeAt(k); h = Math.imul(h, 16777619); }
+  return 'H' + (h >>> 0).toString(36);
+}
+function qNormText(s) { return String(s || '').replace(/\s+/g, ''); }
+let __qByTextMap = null;
+function qByTextMap() {
+  if (__qByTextMap) return __qByTextMap;
+  const m = new Map();
+  const add = arr => (arr || []).forEach(q => {
+    const k = qNormText(q && q.q);
+    if (k && !m.has(k)) m.set(k, q);
+  });
+  add(ALL_QUESTIONS);
+  if (typeof TOTAL_ALL_QUESTIONS !== 'undefined') add(TOTAL_ALL_QUESTIONS);
+  __qByTextMap = m;
+  return m;
+}
+/* 按题干反查完整题目（含图片/选项/答案）：兼容历史 Q00 与截断题干 */
+function findQuestionByText(text) {
+  const nt = qNormText(text);
+  if (!nt) return null;
+  const m = qByTextMap();
+  if (m.has(nt)) return m.get(nt);
+  if (nt.length >= 18) {
+    for (const [k, q] of m) {
+      if (k.indexOf(nt) >= 0 || nt.indexOf(k) >= 0) return q;
+    }
+  }
+  return null;
+}
+function resolveQuestion(id, text) {
+  return questionById(id) || findQuestionByText(text);
 }
 
 /* ================= 游戏状态 ================= */
@@ -2271,7 +2320,7 @@ async function recordWrong(q, secs, modify) {
       student_nickname: identity.nickname,
       student_class: identity.className,
       device_key: getDeviceKey(),
-      question_id: 'Q' + String(qIndex(q) + 1).padStart(2, '0'),
+      question_id: qStableId(q),
       question_text: q.q || '',
       options: q.options || [],
       correct_answer: (q.answer || []).map(i => String.fromCharCode(65 + i)).join(''),
@@ -2292,7 +2341,7 @@ async function recordAttempt(q, correct) {
       student_nickname: identity.nickname,
       student_class: identity.className,
       device_key: getDeviceKey(),
-      question_id: 'Q' + String(qIndex(q) + 1).padStart(2, '0'),
+      question_id: qStableId(q),
       question_text: q.q || '',
       level: state.mode === 'pk' ? 0 : (state.level || 0),
       source: state.mode === 'pk' ? 'PK' : '闯关',
@@ -4306,11 +4355,12 @@ function weakPoints(rows) {
   return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 4);
 }
 /* 教师端：查看某学生的全部错题（闯关 + PK） */
-function openStudentWrongBook(i) {
+async function openStudentWrongBook(i) {
   const g = (window.__studentGroups || [])[i]; if (!g) return;
+  await ensureTotalBank();
   document.getElementById('studentBookTitle').textContent = '📕 ' + g.name + ' 的错题本（共 ' + g.rows.length + ' 道）';
   document.getElementById('studentBookList').innerHTML = g.rows.map((x, n) => {
-    const q = questionById(x.question_id);
+    const q = resolveQuestion(x.question_id, x.question_text);
     const src = qImgSrc(q);
     return `<div class="wrong-q-item"><div class="wrong-q-title">${n + 1}. [${x.source || (String(x.level) === '0' ? 'PK' : levelName(x.level))} · ${escapeHTML(x.knowledge || '综合物理')}] ${escapeHTML(x.question_text || '')}</div>
       ${src ? '<img src="' + src + '" style="max-width:220px;max-height:130px;border-radius:8px;display:block;margin:6px 0">' : ''}
@@ -4325,22 +4375,33 @@ function rateRows() {
   const map = new Map();
   ALL_ATTEMPTS.forEach(a => {
     if (lv !== 'all' && String(a.level) !== lv) return;
-    const id = a.question_id || '未知';
-    if (!map.has(id)) map.set(id, { id, level: a.level, text: a.question_text || '', total: 0, wrong: 0 });
+    let id = a.question_id || '未知';
+    const text = a.question_text || '';
+    const q = resolveQuestion(id, text);
+    if (q) id = qStableId(q);
+    if (!map.has(id)) map.set(id, { id, level: a.level, text: (q && q.q) || text, total: 0, wrong: 0 });
     const r = map.get(id); r.total++; if (!a.correct) r.wrong++;
   });
   // 无作答记录的题目也要显示（出错率 0）
   if (lv !== 'all') (QUESTIONS_BY_LEVEL[lv] || []).forEach((q, i) => {
-    const id = 'Q' + String(qIndex(q) + 1).padStart(2, '0');
+    const id = qStableId(q);
     if (!map.has(id)) map.set(id, { id, level: Number(lv), text: q.q || '', total: 0, wrong: 0 });
   });
   return Array.from(map.values()).sort((a, b) => (b.wrong / Math.max(1, b.total)) - (a.wrong / Math.max(1, a.total)));
 }
-function renderRateTable() {
+// 反查总题库需先确保 total_questions.js 已按需加载
+async function ensureTotalBank() {
+  if (typeof TOTAL_ALL_QUESTIONS === 'undefined' && typeof AssetLoader !== 'undefined') {
+    try { await AssetLoader.ensure('total_questions.js'); } catch (e) { console.warn('总题库加载失败', e); }
+    __qByTextMap = null;
+  }
+}
+async function renderRateTable() {
+  await ensureTotalBank();
   const rows = rateRows();
   const body = document.getElementById('rateBody'); if (!body) return;
   body.innerHTML = rows.map(r => {
-    const q = questionById(r.id), src = qImgSrc(q);
+    const q = resolveQuestion(r.id, r.text), src = qImgSrc(q);
     const rate = r.total ? Math.round(r.wrong / r.total * 100) : 0;
     const color = rate >= 50 ? '#c62828' : rate >= 25 ? '#ef6c00' : '#2e7d32';
     return `<tr><td><input type="checkbox" class="rateChk" value="${escapeHTML(r.id)}"></td>
@@ -4350,18 +4411,22 @@ function renderRateTable() {
       <td style="color:${color};font-weight:800">${rate}%</td></tr>`;
   }).join('') || '<tr><td colspan="8" style="text-align:center;color:#999">暂无答题记录</td></tr>';
 }
-function exportRatePDF() {
+async function exportRatePDF() {
   const picks = Array.from(document.querySelectorAll('.rateChk:checked')).map(el => el.value);
   if (!picks.length) { toast('请先勾选要导出的题目', 'warn'); return; }
+  await ensureTotalBank();
+  const rows = rateRows();
   const el = document.getElementById('printReport');
   el.innerHTML = '<h1>物理防御战 · 题目出错率报告</h1><p style="text-align:center;color:#666">生成时间：' + new Date().toLocaleString('zh-CN') + '</p>'
     + picks.map((id, i) => {
-      const q = questionById(id), src = qImgSrc(q);
-      const r = rateRows().find(x => x.id === id) || { total: 0, wrong: 0 };
+      const r = rows.find(x => x.id === id) || { total: 0, wrong: 0, text: '' };
+      const q = resolveQuestion(id, r.text);
+      const src = qImgSrc(q);
       const rate = r.total ? Math.round(r.wrong / r.total * 100) : 0;
+      const stem = (q && q.q) || r.text || '';
       return `<div style="margin-bottom:18px;page-break-inside:avoid">
-        <div style="font-weight:800;color:#1565C0">${i + 1}. [${escapeHTML(id)} · 出错率 ${rate}%（错 ${r.wrong}/${r.total}）] ${escapeHTML((q && q.q) || '')}</div>
-        ${src ? '<img src="' + src + '" style="max-width:100%;max-height:280px;display:block;margin:8px 0">' : ''}
+        <div style="font-weight:800;color:#1565C0">${i + 1}. [${escapeHTML(id)} · 出错率 ${rate}%（错 ${r.wrong}/${r.total}）] ${escapeHTML(stem)}</div>
+        ${src ? '<img src="' + escapeHTML(src) + '" style="max-width:100%;max-height:280px;display:block;margin:8px 0">' : ''}
         <div>${((q && q.options) || []).map((o, j) => String.fromCharCode(65 + j) + '. ' + escapeHTML(o)).join('　')}</div>
         <div style="color:#c62828;font-weight:700">正确答案：${((q && q.answer) || []).map(a => String.fromCharCode(65 + a)).join('') || '—'}</div></div>`;
     }).join('');
@@ -4760,12 +4825,24 @@ function buildPrintReport(rows, title, subtitle) {
       <div style="color:#888;font-size:12px">${fmtTime(x)}</div></div>`).join('');
   return el;
 }
+function waitImages(el, timeoutMs) {
+  const imgs = Array.from(el.querySelectorAll('img'));
+  return Promise.all(imgs.map(img => new Promise(res => {
+    if (img.complete && img.naturalWidth > 0) return res();
+    let done = false;
+    const fin = () => { if (!done) { done = true; res(); } };
+    img.addEventListener('load', fin, { once: true });
+    img.addEventListener('error', fin, { once: true });
+    setTimeout(fin, timeoutMs || 8000);
+  })));
+}
 async function htmlToPDF(el, filename) {
   try { await AssetLoader.ensure(['lib_html2canvas.js', 'lib_jspdf.js']); } catch (e) { toast('PDF 组件加载失败，请检查网络', 'danger'); return; }
   if (!window.html2canvas || !window.jspdf) { toast('PDF 组件未加载，请检查网络后刷新', 'danger'); return; }
   const old = { left: el.style.left, top: el.style.top, position: el.style.position, z: el.style.zIndex };
   el.style.left = '0'; el.style.top = '0'; el.style.position = 'fixed'; el.style.zIndex = '-1'; el.style.opacity = '1';
   try {
+    await waitImages(el, 8000);
     const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 900 });
     const pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
     const imgW = 210, imgH = canvas.height * imgW / canvas.width;
