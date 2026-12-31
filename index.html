@@ -7513,7 +7513,7 @@ window.onload = async function () {
 
   /* ---------------- 奖品表（13 种，概率合计 100%） ---------------- */
   var PRIZES = [
-    { code: 'ghost',    name: '吓人的鬼',       p: 0.05, icon: '👻', kind: 'anim',   desc: '一段惊喜视频' },
+    { code: 'ghost',    name: '鬼',             p: 0.05, icon: '👻', kind: 'anim',   desc: '一段惊喜视频' },
     { code: 'pt1',      name: '1 积分',         p: 0.10, icon: '🪙', kind: 'point',  val: 1 },
     { code: 'pt2',      name: '2 积分',         p: 0.05, icon: '🪙', kind: 'point',  val: 2 },
     { code: 'pt3',      name: '3 积分',         p: 0.05, icon: '🪙', kind: 'point',  val: 3 },
@@ -8033,7 +8033,7 @@ window.onload = async function () {
       '<div class="bb-prize-card"><div class="bb-prize-ic">' + prize.icon + '</div>' +
       '<div class="bb-prize-name">' + esc(prize.name) + '</div>' +
       '<div class="bb-prize-desc">' + esc(prize.desc || '') + '</div>' +
-      '<div class="bb-hint" style="margin-top:10px;text-align:left">是否接受这次试炼？<b>无论接受与否都会在老师端留下记录</b>；只有选择「接受」才会成为试炼人员（满 3 人由老师统一下发试卷，一天内满分各加 100 积分）。</div>' +
+      '<div class="bb-hint" style="margin-top:10px;text-align:left">是否接受这次试炼？只有选择「接受」才会成为试炼人员（满 3 人由老师统一下发试卷，一天内满分各加 100 积分）。</div>' +
       '<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
       '<button class="btn" onclick="BB.answerTrial(true)">✅ 接受试炼</button>' +
       '<button class="btn gray" onclick="BB.answerTrial(false)">❌ 不接受</button>' +
@@ -8055,7 +8055,7 @@ window.onload = async function () {
       { icon: accept ? '📜' : '📝', name: accept ? '已接受「老师的试炼」' : '已记录：不接受试炼' },
       accept
         ? '已进入试炼报名名单，成为试炼人员之一。满三名同学接受后，老师会发同一张试卷，一天内满分三人各加 100 积分。'
-        : '你的选择已留档在老师端，本次不成为试炼人员，可继续开其他盲盒。'
+        : '本次不成为试炼人员，可继续开其他盲盒。'
     );
   }
 
